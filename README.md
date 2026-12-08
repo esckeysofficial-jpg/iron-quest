@@ -18,12 +18,21 @@ css/
 js/
   main.js             boot: connect window.claude, subscribe to data, hot reload
   core/   state.js (S, AI, $), util.js, sync.js (save queue to the db)
-  game/   plan, stats, xp, sprites, log, plan-builder, celebrate, bosses, targets
-  views/  render, hero, train, progress, food, register, checkin, backup, rest-timer, bind
+  game/   plan, stats, xp, sprites, log, plan-builder, celebrate, bosses, targets,
+          build (body size from lifts), catalog (shop items), wallet (spendable XP),
+          hero-art (hero drawn as shapes, turned into shaded 64x96 pixel art; gym backdrop)
+  views/  render, hero, train, progress, food, shop, register, checkin, backup, rest-timer, bind
+test/     node --test test/*.test.js (pure modules: build, catalog, wallet)
   coach/  prompt.js (rules, state text, tools), chat.js (messages, send, reports, askAI)
 ```
 
 Shared state lives in the exported `S` and `AI` objects; mutate their properties, never rebind them. Module-level `let` variables are only reassigned inside their own module (for example the save queue: other modules call `enqueue()`).
+
+## Shop and hero build
+
+- **XP wallet.** Level and rank come from lifetime XP, which `xp.js` recomputes from your logs, so spending can never lower them. The shop is its own db doc (`shop`: `owned` with the price paid per item, and `equipped` per slot); XP to spend = lifetime XP − sum of prices paid.
+- **Catalog.** ~170 items in 11 slots (hair, hair colour, headwear, face, tops, bottoms, shoes, lifting gear, back & aura, skin, tattoos). Rarity sets price (common ~400 XP up to legendary 6-11k). The whole catalog is ~311k XP, about five years at ~1,200 XP a week. Epic needs LV 10, legendary LV 20, and a few items need a big enough build.
+- **Build.** Body size (10 tiers) comes from best estimated 1RM of squat + bench + deadlift in kg (reps capped at 10; deadlift estimated from Romanian deadlift or squat until one is logged). The top tier starts at 1,000 kg, about Ronnie Coleman's numbers.
 
 ## Run locally
 

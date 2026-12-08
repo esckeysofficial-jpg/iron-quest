@@ -1,7 +1,7 @@
 /* Hero and train screens */
 /* hero */
 .hero{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
-.sprite{width:120px;height:160px;image-rendering:pixelated;background:var(--edge);border:3px solid var(--line)}
+.sprite{width:120px;height:180px;image-rendering:pixelated;background:var(--edge);border:3px solid var(--line)}
 .lvl{font-family:var(--px);font-size:22px;text-shadow:3px 3px 0 var(--accent)}
 .rank{font-size:16px;font-weight:800;letter-spacing:.08em;color:var(--gold)}
 .meter{height:14px;background:var(--edge);border:2px solid var(--edge);overflow:hidden}
@@ -68,3 +68,31 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--gold)}
 .add{display:flex;gap:8px}
 .add input{flex:1}
 textarea{width:100%;min-height:64px;resize:vertical}
+
+/* shop */
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.shop-item{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;background:var(--panel2);border:3px solid var(--line);color:var(--fg);text-align:center;min-width:0}
+.shop-item.sel{outline:3px solid var(--gold);outline-offset:1px}
+.shop-item.on{background:var(--edge)}
+.shop-item .sprite.mini{width:60px;height:80px;border-width:2px}
+.shop-item .nm{font-size:14px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.shop-item .rar{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.shop-item .pr{font-size:13px;font-weight:800;color:var(--xp)}
+.seg button small{font-weight:500}
+.build-meter i{background:linear-gradient(90deg,var(--accent),var(--gold))}
+
+/* shop */
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.shop-item{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;background:var(--panel2);border:3px solid var(--line);color:var(--fg);text-align:center;min-width:0}
+.shop-item.sel{outline:3px solid var(--gold);outline-offset:1px}
+.shop-item.on{background:var(--edge)}
+.shop-item .sprite.mini{width:60px;height:80px;border-width:2px}
+.shop-item .nm{font-size:14px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.shop-item .rar{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.shop-item .pr{font-size:13px;font-weight:800;color:var(--xp)}
+.seg button small{font-weight:500}
+.shop-top{align-items:center}
+.scene{display:block;width:100%;height:auto;aspect-ratio:160/112;image-rendering:pixelated;border:3px solid var(--line);background:var(--edge)}
+.sprite{width:120px;height:180px}
+.shop-item .sprite.mini{width:84px;height:126px}
+.shop-grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}

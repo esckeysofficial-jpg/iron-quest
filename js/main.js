@@ -47,12 +47,13 @@ async function boot(){
   const coll=name=>db.collection(P("log/"+name)).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=clone(d.data()));S[name]=o;if(name==="workouts")queueCatchUp();if(name==="briefings")try{renderMsgs()}catch(_){};renderSoft()},()=>{});
   coll("workouts");coll("meals");coll("body");coll("briefings");
   db.doc(P("memory")).onSnapshot(d=>{S.memory=d.exists?String(d.data().text||""):"";},()=>{});
+  db.doc(P("shop")).onSnapshot(d=>{S.shop=d.exists?clone(d.data()):null;renderSoft()},()=>{});
   db.doc(P("supps")).onSnapshot(d=>{S.supps=d.exists&&Array.isArray(d.data().list)?clone(d.data().list):[];renderSoft()},()=>{});
   db.doc(P("templates")).onSnapshot(d=>{S.templates=d.exists&&Array.isArray(d.data().list)?clone(d.data().list):[];renderSoft()},()=>{});
   db.doc(P("log/chats/"+today())).onSnapshot(d=>{if(AI.busy)return;const m=d.exists?(d.data().msgs||[]):[];if(m.length>=S.chat.filter(x=>!x.live&&!x.local).length){S.chat=m.map(x=>({r:x.r,t:x.t}));renderMsgs()}},()=>{});
 }
 /* keep my place when the app updates itself in the background */
-const HOT_KEYS=["tab","date","day","active","draft","foodDate","progKey","showMenu","attrEdit"];
+const HOT_KEYS=["tab","date","day","active","draft","foodDate","progKey","showMenu","attrEdit","shopSlot","shopPick"];
 try{window.claude?.hot?.snapshot?.(()=>{const o={};for(const k of HOT_KEYS)o[k]=S[k];return {S:o,report:S.report?{id:S.report.id}:null}})}catch(e){}
 function start(data){try{if(data&&data.S)for(const k of HOT_KEYS)if(k in data.S)S[k]=data.S[k];if(data&&data.report)S.report={id:data.report.id,ai:null,running:false}}catch(e){}boot()}
 if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});

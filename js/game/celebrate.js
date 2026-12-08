@@ -12,7 +12,7 @@ const CQ=[];let cOpen=false,fxT=null;
 function celebrate(o){CQ.push(o);if(!cOpen)nextCelebration()}
 function nextCelebration(){const o=CQ.shift();const el=$("celebrate");if(!o){cOpen=false;el.hidden=true;clearInterval(fxT);return}cOpen=true;
   const title=o.type==="pr"?"NEW PR!":o.long?"LEGENDARY VICTORY!":"BOSS DEFEATED!";
-  el.innerHTML=`<canvas class="fx" width="120" height="200"></canvas><div class="cbox"><div class="big">${title}</div><canvas class="art" width="${o.type==="pr"?30:16}" height="${o.type==="pr"?40:16}" aria-hidden="true"></canvas>
+  el.innerHTML=`<canvas class="fx" width="120" height="200"></canvas><div class="cbox"><div class="big">${title}</div><canvas class="art" width="${o.type==="pr"?64:16}" height="${o.type==="pr"?96:16}" aria-hidden="true"></canvas>
     <div class="what">${esc(o.what)}</div>${o.set?`<div class="what" style="color:var(--gold)">${esc(o.set)}</div>`:""}<div class="detail">${esc(o.detail||"")}</div><div class="xp">+${o.xp} XP</div>
     <button class="btn gold" id="c-ok">${o.type==="pr"?"LET'S GO!":"CLAIM VICTORY"}</button></div>`;
   el.hidden=false;const art=el.querySelector("canvas.art");if(o.type==="pr")drawHero(art,(S.game&&S.game.lvl)||1,(S.game&&S.game.cut)||0,0);else drawBoss(art,o.art||0);

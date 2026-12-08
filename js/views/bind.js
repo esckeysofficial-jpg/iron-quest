@@ -12,6 +12,7 @@ import {finishRegister,readReg,regProfile} from "./register.js";
 import {bossGoalText,bossOptions,bossState,finalGoalText,finalOptions} from "../game/bosses.js";
 import {downloadBackup,importBackup} from "./backup.js";
 import {chosenAttrs} from "./hero.js";
+import {bindShop} from "./shop.js";
 import {autoTargets} from "../game/targets.js";
 import {quick,saveSupps} from "./food.js";
 import {coachAfterSet,coachStart,openReport,persistChat,pushMsg} from "../coach/chat.js";
@@ -19,6 +20,8 @@ import {coachAfterSet,coachStart,openReport,persistChat,pushMsg} from "../coach/
 /* ---------- page events ---------- */
 function bind(){
   const v=$("view");
+  bindShop(v);
+  v.querySelectorAll("[data-tab-go]").forEach(b=>b.onclick=()=>go(b.dataset.tabGo));
   v.querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>{readReg();readSurvey();const sv=curSV();const f=b.dataset.sv;sv[f]=f==="length"?+b.dataset.v:b.dataset.v;render()});
   v.querySelectorAll("[data-svm]").forEach(b=>b.onclick=()=>{readReg();readSurvey();const sv=curSV();const a=sv.focus||[];const x=b.dataset.v;sv.focus=a.includes(x)?a.filter(y=>y!==x):a.concat(x);render()});
   v.querySelectorAll("[data-rate]").forEach(b=>b.onclick=()=>{readSurvey();S.checkin.rating=+b.dataset.rate;render()});

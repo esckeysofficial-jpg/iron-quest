@@ -5,17 +5,19 @@ import {nextDay} from "../game/plan.js";
 import {allKeys,history,metric,schedLabel,todayPlan} from "../game/stats.js";
 import {checkinDue} from "./checkin.js";
 import {bossPanel} from "../game/bosses.js";
+import {BUILD_TIERS} from "../game/build.js";
+import {balance} from "../game/wallet.js";
 
 function viewHero(){
   const g=S.game,p=S.plan||{},pr=S.profile||{};
   const pct=Math.round(g.rest/g.next*100);
   const bench=g.bench?g.bench.v:0,squat=g.squat?g.squat.v:0,pull=g.pull?g.pull.v:0;
-  let h=`<div class="pnl"><div class="hero">
-    <canvas id="hero-cv" class="sprite" width="30" height="40" aria-label="Your character"></canvas>
+  let h=`<div class="pnl"><canvas id="hero-cv" class="scene" width="160" height="112" aria-label="Your character in the gym"></canvas><div>
     <div style="display:flex;flex-direction:column;gap:8px;min-width:0;width:100%">
       <div class="row between" style="flex-wrap:nowrap"><span class="label">${esc(pr.name||"Hero")}</span><button class="btn small alt" id="edit-profile">✎ EDIT</button></div><div class="lvl">LV ${g.lvl}</div><div class="rank">${g.rank}</div>
       <div class="meter seg"><i style="width:${pct}%"></i></div>
       <span class="small muted">${g.rest} / ${g.next} XP to LV ${g.lvl+1} · ${g.xp} total</span>
+      <button class="btn small alt" data-tab-go="shop" style="align-self:flex-start">🛒 ${balance(g.xp,S.shop).toLocaleString("en-US")} XP TO SPEND</button>
     </div></div>
     <div class="streak"><span class="flame" aria-hidden="true">🔥</span><div style="flex:1"><b>${g.st.weeks}-week streak</b><div class="small muted">This week ${g.st.thisWeek} / ${g.st.target} workouts${g.st.weeks>1?` · +${25*(g.st.weeks-1)} XP bonus`:""}</div><div class="small muted">Schedule ${esc(schedLabel(pr.schedule))} · today: <b style="color:var(--gold)">${(()=>{const tp=todayPlan();return tp.done?"done ✔":tp.rest?"rest day":esc(nextDay()||"train")})()}</b></div></div>
       <div class="dots" aria-label="${g.st.thisWeek} of ${g.st.target} workouts this week">${Array.from({length:g.st.target},(_,i)=>`<i class="${i<g.st.thisWeek?"on":""}"></i>`).join("")}</div></div></div>`;
@@ -23,6 +25,7 @@ function viewHero(){
   if(p.coachNote)h+=`<div class="note"><b>Coach:</b> ${esc(p.coachNote)}</div>`;
   const tr=g.tr;
   h+=attrPanel(pr);
+  h+=buildPanel(g.build);
   h+=bossPanel(squat);
   h+=`<div class="pnl"><h2>WEIGH-IN</h2><p class="small muted">Morning, after the toilet, before food. +10 XP.</p>
     <div class="form"><input class="full" type="date" id="b-date" value="${today()}" aria-label="Date"><input id="b-w" inputmode="decimal" placeholder="Weight kg" aria-label="Weight kg"><input id="b-waist" inputmode="decimal" placeholder="Waist cm (navel)" aria-label="Waist cm"><button class="btn full" id="add-body">SAVE WEIGH-IN</button></div>
@@ -48,6 +51,13 @@ function attrPanel(pr){const chosen=chosenAttrs(pr);
   let h=`<div class="pnl"><div class="row between"><h2>ATTRIBUTES</h2><button class="btn small alt" id="attr-edit">${S.attrEdit?"DONE":"CHOOSE"}</button></div>`;
   if(S.attrEdit)return h+`<p class="small muted">Pick what to show on your hero card.</p><div class="list">${attrOptions().map(o=>`<label class="item" style="justify-content:flex-start;gap:12px"><input type="checkbox" data-attr="${esc(o.id)}" ${chosen.includes(o.id)?"checked":""}> <span>${esc(o.label)}</span></label>`).join("")}</div></div>`;
   return h+(chosen.length?`<div class="stats attrs">${chosen.map(attrCard).join("")}</div>`:`<p class="empty">Nothing chosen. Tap CHOOSE to pick attributes.</p>`)+`<span class="small muted">Lifts show your best estimated 1-rep max in kg (bodyweight moves: most reps in one set) and the gain since your first logged session.</span></div>`}
+/* BUILD: body size from the big three; the top look needs elite (1,000 kg) numbers */
+function buildPanel(b){if(!b)return "";const L=b.lifts;const row=(lab,v,est)=>`<div class="stat"><span class="label">${lab}</span><div class="v">${v||"–"} <small>${v?"kg":""}</small></div>${est?`<span class="sub">estimated ${esc(est)}</span>`:""}</div>`;
+  return `<div class="pnl"><div class="row between"><h2>BUILD</h2><span class="rank">${esc(b.name)}</span></div>
+    <div class="row between small"><span>Body ${b.tier+1} / ${b.max+1}</span><span class="muted">${b.next?`${b.total} / ${b.next} kg to ${esc(b.nextName)}`:`${b.total} kg · maximum size`}</span></div>
+    <div class="meter gold"><i style="width:${Math.round((b.next?(b.tier+b.frac):b.max)/b.max*100)}%"></i></div>
+    <div class="stats" style="grid-template-columns:1fr 1fr 1fr">${row("Squat",L.squat)}${row("Bench",L.bench)}${row("Deadlift",L.deadlift,b.deadliftEstimate)}</div>
+    <span class="small muted">Your hero's muscles grow with your best estimated 1-rep max on squat, bench press and deadlift added together. The biggest body starts at ${BUILD_TIERS[BUILD_TIERS.length-1].min.toLocaleString("en-US")} kg, the numbers of Ronnie Coleman and the top heavyweight powerlifters.</span></div>`}
 function stat(lab,v,unit,frac,cls,sub){return `<div class="stat"><span class="label">${esc(lab)}</span><div class="v">${v} <small>${unit}</small></div><span class="sub">${sub||"&nbsp;"}</span><div class="meter ${cls||"gold"}"><i style="width:${Math.max(0,Math.min(100,(frac||0)*100))}%"></i></div></div>`}
 function bodyTable(){const rows=Object.values(S.body).sort((a,b)=>a.date<b.date?-1:1);if(!rows.length)return "";const lose=S.game?S.game.lose:true;
   let h=`<div class="tbl-wrap"><table class="c"><thead><tr><th>Date</th><th class="num">Weight</th><th>Change</th><th class="num">Waist</th></tr></thead><tbody>`;

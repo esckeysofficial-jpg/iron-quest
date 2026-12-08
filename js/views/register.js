@@ -17,7 +17,7 @@ function viewRegister(){
   const sw=part=>`<div class="swatches">${LOOK[part].map((c,i)=>`<button type="button" data-look="${part}" data-v="${i}" style="background:${c}" aria-label="${part} ${i+1}" aria-pressed="${r.look[part]===i}"></button>`).join("")}</div>`;
   return `<div class="pnl"><span class="label">${ed?"Edit player":"New player"}</span><h2>${ed?"YOUR PROFILE":"CREATE YOUR HERO"}</h2>
     ${ed?"":`<p class="small muted">Your log, food and coach chat are saved to your claude.ai account${S.who?` (<b>${esc(S.who)}</b>)`:""}, so they're on every phone and computer where you sign in. Already have a player? Check you're signed in to the same Claude account.</p>`}
-    <div class="hero"><canvas id="prev-cv" class="sprite" width="30" height="40" aria-label="Character preview"></canvas>
+    <div class="hero"><canvas id="prev-cv" class="sprite" width="64" height="96" aria-label="Character preview"></canvas>
       <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
         <div class="field"><span class="label">Skin</span>${sw("skin")}</div>
         <div class="field"><span class="label">Hair</span>${sw("hair")}</div>
