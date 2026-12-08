@@ -1,0 +1,11 @@
+{
+  "name": "iron-quest",
+  "private": true,
+  "description": "Iron Quest: a single-file browser game. The app itself is index.html; this file only exists for the tests.",
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}
