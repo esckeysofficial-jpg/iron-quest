@@ -2,7 +2,7 @@
 import {$,AI,S} from "../core/state.js";
 import {P,clone,sid,toast,today} from "../core/util.js";
 import {plates} from "../game/plan.js";
-import {schedLabel} from "../game/stats.js";
+import {addGym,gymList,gymName,removeGym,renameGym,schedLabel} from "../game/stats.js";
 import {enqueue,save} from "../core/sync.js";
 import {addFood,logSet,logTemplate,savePlan,saveTemplates,session,sessionOrBlank,startSession,upsertTemplate,writeSession} from "../game/log.js";
 import {stopRest} from "./rest-timer.js";
@@ -59,6 +59,12 @@ function bind(){
   if($("edit-profile"))$("edit-profile").onclick=()=>{S.editing=true;S.reg=null;window.scrollTo(0,0);render()};
   v.querySelectorAll("[data-start]").forEach(b=>b.onclick=()=>{const d=b.dataset.start;const past=S.viewPast&&S.date!==today();startSession(d,true);if(!past)coachStart(d)});
   v.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{S.active=S.active===b.dataset.act?null:b.dataset.act;render()});
+  if($("gym-mgr"))$("gym-mgr").ontoggle=e=>{S.gymMgrOpen=e.target.open};
+  const gymDone=err=>{if(err){toast(err.toUpperCase());return}S.gymMgrOpen=true;render()};
+  v.querySelectorAll("[data-gym-rename]").forEach(b=>b.onclick=()=>{const i=+b.dataset.gymRename;const g=gymList()[i];const inp=v.querySelector(`[data-gym-name="${i}"]`);if(g&&inp){const err=renameGym(g,inp.value);gymDone(err);if(!err&&gymName(inp.value)!==g)toast("GYM RENAMED")}});
+  v.querySelectorAll("[data-gym-name]").forEach(inp=>inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();const b=v.querySelector(`[data-gym-rename="${inp.dataset.gymName}"]`);if(b)b.click()}});
+  v.querySelectorAll("[data-gym-remove]").forEach(b=>b.onclick=()=>{const g=gymList()[+b.dataset.gymRemove];if(!g)return;const err=removeGym(g);gymDone(err);if(!err)toast("GYM REMOVED: "+g.toUpperCase())});
+  if($("gym-add")){const add=()=>{const v0=$("gym-new").value;const err=addGym(v0);gymDone(err);if(!err)toast("GYM ADDED: "+gymName(v0).toUpperCase())};$("gym-add").onclick=add;$("gym-new").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();add()}}}
   if($("t-date"))$("t-date").onchange=e=>{S.date=e.target.value||today();S.day=null;S.active=null;S.showMenu=false;S.viewPast=S.date!==today();render()};
   if($("t-today"))$("t-today").onclick=()=>{S.date=today();S.viewPast=false;S.day=null;S.active=null;S.showMenu=true;render()};
   v.querySelectorAll("[data-report]").forEach(b=>b.onclick=()=>openReport(b.dataset.report,false));

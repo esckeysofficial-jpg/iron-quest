@@ -2,7 +2,7 @@
 import {S} from "../core/state.js";
 import {esc,fmtDate,r25,sid,today,wtxt} from "../core/util.js";
 import {dayList,isBarbell,nextDay,planList,plates,restFor} from "../game/plan.js";
-import {BASE_GYM,gymList,gymT,lastBefore,schedLabel,setsTxt,todayPlan,work} from "../game/stats.js";
+import {gymManager,gymOpts,gymT,lastBefore,mainGym,schedLabel,selGym,setsTxt,todayPlan,work} from "../game/stats.js";
 import {session,sessionKeys,todaysSessions} from "../game/log.js";
 import {blockWeeks,cleanT,defaults,effTarget,lastAt,report,targetSet} from "../game/targets.js";
 
@@ -16,7 +16,8 @@ function viewTrain(){
     ${tp.rest?`<div class="pnl"><span class="label">${esc(schedLabel(S.profile.schedule))}</span><h2>REST DAY</h2><p>Recover today: hit your protein, walk, sleep 7–9 hours. Next up is <b style="color:var(--gold)">${esc(nd||"")}</b> tomorrow. You can still train below if your plan changed.</p></div>`:""}
       <div class="pnl start ${tp.rest?"flat":""}"><span class="label">${fmtDate(S.date)}</span><h2>${tp.rest?"TRAIN ANYWAY?":"START TRAINING"}</h2>
       <p class="small muted">Tap a day, or type "${esc((nd||"").toLowerCase())} day" to the coach above.</p>
-      <label class="row" style="justify-content:center;gap:10px"><span class="label">Gym</span><select id="gym-sel" aria-label="Gym">${gymList().map(g=>`<option ${g===(S.gym||BASE_GYM)?"selected":""}>${esc(g)}</option>`).join("")}</select></label>
+      <label class="row" style="justify-content:center;gap:10px"><span class="label">Gym</span><select id="gym-sel" aria-label="Gym">${gymOpts(selGym())}</select></label>
+      ${gymManager()}
       <div class="row">${dayList().map(d=>`<button class="btn ${d===nd?"":"alt"}" data-start="${esc(d)}">${esc(d.toUpperCase())}</button>`).join("")}</div>
       ${nd?`<span class="small muted">Up next: <b style="color:var(--gold)">${esc(nd)}</b></span>`:""}</div>
       ${((S.plan&&S.plan.changes)||[]).length?`<div class="pnl flat"><h2>PLAN UPDATES</h2><div class="feed">${S.plan.changes.slice(0,4).map(c=>`<div><span>${esc(c.text)}</span><span class="muted">${fmtDate(c.date)}</span></div>`).join("")}</div><span class="small muted">Block week ${blockWeeks()+1}. Your coach changes exercises when the numbers say so.</span></div>`:""}
@@ -26,7 +27,7 @@ function viewTrain(){
   if(!S.active||!keys.includes(S.active)){S.active=keys.find(k=>{const e=s.exercises.find(x=>x.key===k);const p=plan.find(x=>x.key===k);return !e||work(e.sets).length<(p&&p.sets||3)})||keys[0]||null}
   const mins=s.started&&!s.finished?Math.max(0,Math.round((Date.now()-new Date(s.started))/60000)):null;
   const nWork=s.exercises.reduce((a,e)=>a+e.sets.length,0);
-  let h=`<div class="row between"><div><h2>${esc(s.day.toUpperCase())} · ${fmtDate(s.date).toUpperCase()}</h2>${s.finished?`<span class="small muted">${esc(s.gym||BASE_GYM)}</span>`:`<select id="gym-cur" aria-label="Gym" style="font-size:14px;padding:4px 6px;margin-top:4px">${gymList().map(g=>`<option ${g===(s.gym||BASE_GYM)?"selected":""}>${esc(g)}</option>`).join("")}</select>`}</div><div class="row">${s.finished?`<span class="badge b-up">DONE</span>`:mins!=null?`<span class="small muted" id="elapsed">⏱ ${mins} min</span>`:""}${s.finished?"":`<button class="btn small alt" data-cancel="1">✕ CANCEL</button>`}</div></div>
+  let h=`<div class="row between"><div><h2>${esc(s.day.toUpperCase())} · ${fmtDate(s.date).toUpperCase()}</h2>${s.finished?`<span class="small muted">${esc(s.gym||mainGym())}</span>`:`<select id="gym-cur" aria-label="Gym" style="font-size:14px;padding:4px 6px;margin-top:4px">${gymOpts(s.gym||mainGym())}</select>`}</div><div class="row">${s.finished?`<span class="badge b-up">DONE</span>`:mins!=null?`<span class="small muted" id="elapsed">⏱ ${mins} min</span>`:""}${s.finished?"":`<button class="btn small alt" data-cancel="1">✕ CANCEL</button>`}</div></div>
   ${S.cancelAsk?`<div class="banner"><p>${nWork?`Delete this workout and its <b>${nWork} logged set${nWork>1?"s":""}</b>? This can't be undone.`:"Cancel this workout? Nothing has been logged yet."}</p><div class="row" style="margin-top:10px"><button class="btn small" id="cancel-yes">${nWork?"YES, DELETE IT":"YES, CANCEL"}</button><button class="btn small alt" id="cancel-no">KEEP TRAINING</button></div></div>`:""}`;
   if(s.finished)h+=report(s);
   const cn=S.plan&&(S.plan.dayNotes||{})[S.day];if(cn&&!s.finished)h+=`<div class="note"><b>Coach:</b> ${esc(cn)}</div>`;

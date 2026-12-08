@@ -2,7 +2,7 @@
 import {AI,S} from "../core/state.js";
 import {dateObj,esc,fmtDate,today,wtxt} from "../core/util.js";
 import {dayList,muscleOf,planList,sessEx} from "./plan.js";
-import {BASE_GYM,badgeFor,bestMetric,cmp,gymList,gymT,history,isMachine,lastBefore,metric,setT,setsTxt,work} from "./stats.js";
+import {badgeFor,bestMetric,cmp,gymList,gymT,history,isMachine,lastBefore,mainGym,metric,setT,setsTxt,work} from "./stats.js";
 import {savePlan} from "./log.js";
 import {persistChat,pushMsg} from "../coach/chat.js";
 
@@ -38,17 +38,17 @@ function effTarget(t,last){let x=fillTarget(t,last&&last.sets);const c=last&&pro
   return x+` · ✔ all reps hit ${fmtDate(last.date)}`}
 function queueCatchUp(){clearTimeout(S._cuT);S._cuT=setTimeout(()=>{try{catchUpTargets()}catch(_){}},2000)}
 function catchUpTargets(){if(!S.plan||!S.plan.days||!Object.keys(S.workouts||{}).length)return;let ch=false;
-  try{for(const g of gymList()){S._gymFor={gym:g};for(const d of dayList())for(const p of planList(d)){if(g!==BASE_GYM&&!(isMachine(p.key)&&p.gymTargets&&p.gymTargets[g]))continue;const cur=gymT(p,p.key,g,true);if(!cur)continue;const last=lastBefore(p.key,today());if(!last)continue;
-    const nt=effTarget(cur,last);if(nt!==cur&&!/✔ all reps hit/.test(nt)){logPlanChange(`${d} · ${p.key}${g!==BASE_GYM?" @ "+g:""}: ${cur} → ${nt}`);setT(p,p.key,g,nt);ch=true}}}}finally{S._gymFor=null}
+  try{for(const g of gymList()){S._gymFor={gym:g};for(const d of dayList())for(const p of planList(d)){if(g!==mainGym()&&!(isMachine(p.key)&&p.gymTargets&&p.gymTargets[g]))continue;const cur=gymT(p,p.key,g,true);if(!cur)continue;const last=lastBefore(p.key,today());if(!last)continue;
+    const nt=effTarget(cur,last);if(nt!==cur&&!/✔ all reps hit/.test(nt)){logPlanChange(`${d} · ${p.key}${g!==mainGym()?" @ "+g:""}: ${cur} → ${nt}`);setT(p,p.key,g,nt);ch=true}}}}finally{S._gymFor=null}
   if(ch)savePlan()}
-function autoTargets(s){if(!S.plan||!s)return;let ch=false;const L=planList(s.day);const g=s.gym||BASE_GYM;S._gymFor=s;
+function autoTargets(s){if(!S.plan||!s)return;let ch=false;const L=planList(s.day);const g=s.gym||mainGym();S._gymFor=s;
   try{for(const e of s.exercises||[]){const p=L.find(x=>x.key===e.key);const ws=work(e.sets);if(!p||!ws.length)continue;const mach=isMachine(e.key);
-    if(mach&&g!==BASE_GYM&&!(p.gymTargets&&p.gymTargets[g])){const top=Math.max(...ws.map(x=>+x.w||0));const at=ws.filter(x=>(+x.w||0)===top);const base=String(p.target||"").replace(/\([^)]*\)/g," ");
+    if(mach&&g!==mainGym()&&!(p.gymTargets&&p.gymTargets[g])){const top=Math.max(...ws.map(x=>+x.w||0));const at=ws.filter(x=>(+x.w||0)===top);const base=String(p.target||"").replace(/\([^)]*\)/g," ");
       const goal=(base.match(/\d+(?:\/\d+)+/)||[null])[0]||Array(p.sets||at.length).fill(Math.max(...at.map(x=>x.r))).join("/");const im=base.match(/then\s*\+\s*(\d+(?:[.,]\d+)?)\s*kg/i);const inc=im?+im[1].replace(",","."):2.5;
       const nt=`${wtxt(top)} kg, build to ${goal}, then +${wtxt(inc)} kg (first session at ${g}: ${at.map(x=>x.r).join("/")} done ${fmtDate(s.date)})`;setT(p,e.key,g,nt);logPlanChange(`${s.day} · ${e.key} @ ${g}: starting weight saved → ${nt}`);ch=true;continue}
     const cur=gymT(p,e.key,g);if(!cur)continue;const nt=effTarget(cur,{date:s.date,sets:e.sets});
-    const stored=(mach&&g!==BASE_GYM)?(p.gymTargets||{})[g]:p.target;const fin=/✔ all reps hit/.test(nt)?cur:nt;
-    if(fin!==stored){setT(p,e.key,g,fin);logPlanChange(`${s.day} · ${e.key}${mach&&g!==BASE_GYM?" @ "+g:""}: ${stored||"-"} → ${fin}`);ch=true}}}
+    const stored=(mach&&g!==mainGym())?(p.gymTargets||{})[g]:p.target;const fin=/✔ all reps hit/.test(nt)?cur:nt;
+    if(fin!==stored){setT(p,e.key,g,fin);logPlanChange(`${s.day} · ${e.key}${mach&&g!==mainGym()?" @ "+g:""}: ${stored||"-"} → ${fin}`);ch=true}}}
   finally{S._gymFor=null}if(ch)savePlan()}
 function planEntry(k){const _pe=_planEntry(k);if(_pe)return _pe;const se=sessEx(k);return se&&se.target?{key:k,target:se.target,sets:se.planned||3,muscle:muscleOf(k)}:_pe}
 function _planEntry(k){for(const d of [S.day,...dayList()]){const p=planList(d).find(x=>x.key===k);if(p)return p}return null}

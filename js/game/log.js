@@ -2,7 +2,7 @@
 import {S} from "../core/state.js";
 import {clone,dateObj,isoDate,sid,toast,today,wtxt} from "../core/util.js";
 import {planList,restFor} from "./plan.js";
-import {BASE_GYM,bestMetric,foodTotals,metric,setsTxt} from "./stats.js";
+import {bestMetric,foodTotals,metric,selGym,setsTxt} from "./stats.js";
 import {save} from "../core/sync.js";
 import {startRest} from "../views/rest-timer.js";
 import {celebrate} from "./celebrate.js";
@@ -17,7 +17,7 @@ function sessionKeys(){const keys=planList().map(p=>p.key);const s=sessionOrBlan
 function todaysSessions(date){return Object.values(S.workouts).filter(w=>w.date===(date||S.date))}
 function startSession(day,useChosenDate){
   if(!(useChosenDate&&S.viewPast))S.date=today();S.day=day;let s=session();
-  if(!s){s={date:S.date,day,exercises:planList(day).map(p=>({key:p.key,sets:[]})),notes:"",gym:S.gym||BASE_GYM,started:new Date().toISOString()};writeSession(s)}
+  if(!s){s={date:S.date,day,exercises:planList(day).map(p=>({key:p.key,sets:[]})),notes:"",gym:selGym(),started:new Date().toISOString()};writeSession(s)}
   else if(s.finished){s=clone(s);delete s.finished;writeSession(s)}
   const keepPast=useChosenDate&&S.viewPast&&S.date!==today();S.active=null;S.showMenu=false;S.viewPast=keepPast;S.tab="train";try{localStorage.setItem("iq_tab","train")}catch(e){}render();return s}
 /* strict matcher for program edits: exact name (ignoring case/punctuation) or a unique prefix; never fuzzy, so a gym-specific variant can't overwrite the main exercise */
