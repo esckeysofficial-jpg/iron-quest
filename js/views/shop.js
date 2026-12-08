@@ -11,13 +11,13 @@ const n=v=>Math.round(v).toLocaleString("en-US");
 function slotNow(){return SLOTS.some(s=>s[0]===S.shopSlot)?S.shopSlot:"top"}
 function viewShop(){const g=S.game,sh=norm(S.shop),bal=balance(g.xp,sh),slot=slotNow();
   const pick=item(S.shopPick);const owned=Object.keys(sh.owned).length;
-  let h=`<div class="pnl"><div class="hero">
-    <canvas id="shop-cv" class="sprite" width="30" height="40" aria-label="Your hero${pick?" trying on "+esc(pick.name):""}"></canvas>
+  let h=`<div class="pnl shop-top">
+    <canvas id="shop-cv" class="sprite big" width="30" height="40" aria-label="Your hero${pick?" trying on "+esc(pick.name):""}"></canvas>
     <div style="display:flex;flex-direction:column;gap:6px;min-width:0;width:100%">
-      <span class="label">XP to spend</span><div class="lvl" style="color:var(--xp)">${n(bal)}</div>
+      <div class="row between"><span class="label">XP to spend</span><div class="lvl" style="color:var(--xp)">${n(bal)}</div></div>
       <span class="small muted">${n(g.xp)} earned · ${n(spent(sh))} spent. Spending never lowers your level: you stay LV ${g.lvl} ${esc(g.rank)}.</span>
       <span class="small muted">Collection ${owned} / ${ITEMS.length}</span>
-    </div></div>
+    </div>
     ${pick?pickPanel(pick,sh,g):`<p class="small muted">Tap any item to try it on. Your body grows from your squat, bench and deadlift (see BUILD on the hero tab), not from the shop.</p>`}</div>`;
   h+=`<div class="pnl flat"><div class="seg" role="group" aria-label="Shop section">${SLOTS.map(([k,l])=>{const tot=ITEMS.filter(i=>i.slot===k).length,mine=ITEMS.filter(i=>i.slot===k&&sh.owned[i.id]).length;
       return `<button type="button" data-shop-slot="${k}" aria-pressed="${k===slot}">${esc(l)} <small class="muted">${mine}/${tot}</small></button>`}).join("")}</div>
