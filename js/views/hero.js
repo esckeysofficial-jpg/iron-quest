@@ -12,8 +12,7 @@ function viewHero(){
   const g=S.game,p=S.plan||{},pr=S.profile||{};
   const pct=Math.round(g.rest/g.next*100);
   const bench=g.bench?g.bench.v:0,squat=g.squat?g.squat.v:0,pull=g.pull?g.pull.v:0;
-  let h=`<div class="pnl"><div class="hero">
-    <canvas id="hero-cv" class="sprite" width="30" height="40" aria-label="Your character"></canvas>
+  let h=`<div class="pnl"><canvas id="hero-cv" class="scene" width="160" height="112" aria-label="Your character in the gym"></canvas><div>
     <div style="display:flex;flex-direction:column;gap:8px;min-width:0;width:100%">
       <div class="row between" style="flex-wrap:nowrap"><span class="label">${esc(pr.name||"Hero")}</span><button class="btn small alt" id="edit-profile">✎ EDIT</button></div><div class="lvl">LV ${g.lvl}</div><div class="rank">${g.rank}</div>
       <div class="meter seg"><i style="width:${pct}%"></i></div>

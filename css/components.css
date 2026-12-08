@@ -63,6 +63,7 @@ tr.today td:first-child{border-left:4px solid var(--gold)}
 .cbox{position:relative;max-width:360px;width:100%;background:var(--panel);border:4px solid var(--gold);box-shadow:0 0 0 4px var(--edge),8px 8px 0 4px var(--edge);padding:22px 18px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;animation:pop .35s steps(4) both}
 .cbox .big{font-family:var(--px);font-size:22px;line-height:1.4;color:var(--gold);text-shadow:3px 3px 0 var(--accent)}
 .cbox .art{width:112px;height:112px;image-rendering:pixelated}
+.cbox .art[height="96"]{width:96px;height:144px}
 .cbox .what{font-size:19px;font-weight:800}
 .cbox .detail{font-size:16px;color:var(--muted)}
 .cbox .xp{font-family:var(--px);font-size:14px;color:var(--xp)}

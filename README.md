@@ -19,7 +19,8 @@ js/
   main.js             boot: connect window.claude, subscribe to data, hot reload
   core/   state.js (S, AI, $), util.js, sync.js (save queue to the db)
   game/   plan, stats, xp, sprites, log, plan-builder, celebrate, bosses, targets,
-          build (body size from lifts), catalog (shop items), wallet (spendable XP)
+          build (body size from lifts), catalog (shop items), wallet (spendable XP),
+          hero-art (hero drawn as shapes, turned into shaded 64x96 pixel art; gym backdrop)
   views/  render, hero, train, progress, food, shop, register, checkin, backup, rest-timer, bind
 test/     node --test test/*.test.js (pure modules: build, catalog, wallet)
   coach/  prompt.js (rules, state text, tools), chat.js (messages, send, reports, askAI)

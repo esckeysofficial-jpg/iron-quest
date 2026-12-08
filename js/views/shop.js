@@ -12,7 +12,7 @@ function slotNow(){return SLOTS.some(s=>s[0]===S.shopSlot)?S.shopSlot:"top"}
 function viewShop(){const g=S.game,sh=norm(S.shop),bal=balance(g.xp,sh),slot=slotNow();
   const pick=item(S.shopPick);const owned=Object.keys(sh.owned).length;
   let h=`<div class="pnl shop-top">
-    <canvas id="shop-cv" class="sprite big" width="30" height="40" aria-label="Your hero${pick?" trying on "+esc(pick.name):""}"></canvas>
+    <canvas id="shop-cv" class="scene" width="160" height="112" aria-label="Your hero${pick?" trying on "+esc(pick.name):""}"></canvas>
     <div style="display:flex;flex-direction:column;gap:6px;min-width:0;width:100%">
       <div class="row between"><span class="label">XP to spend</span><div class="lvl" style="color:var(--xp)">${n(bal)}</div></div>
       <span class="small muted">${n(g.xp)} earned · ${n(spent(sh))} spent. Spending never lowers your level: you stay LV ${g.lvl} ${esc(g.rank)}.</span>
@@ -26,7 +26,7 @@ function viewShop(){const g=S.game,sh=norm(S.shop),bal=balance(g.xp,sh),slot=slo
   return h}
 function card(i,sh,g){const own=!!sh.owned[i.id],on=sh.equipped[i.slot]===i.id,R=RARITY[i.r];const lock=!own&&blocker(sh,i.id,g);
   return `<button type="button" class="shop-item${S.shopPick===i.id?" sel":""}${on?" on":""}" data-shop-pick="${i.id}" style="border-color:${R.col}">
-    <canvas class="sprite mini" width="30" height="40" data-shop-thumb="${i.id}" aria-hidden="true"></canvas>
+    <canvas class="sprite mini" width="64" height="96" data-shop-thumb="${i.id}" aria-hidden="true"></canvas>
     <span class="nm">${esc(i.name)}</span><span class="rar" style="color:${R.col}">${R.label}</span>
     <span class="pr">${on?"WORN":own?"OWNED":(lock&&/^Needs|Unlocks/.test(lock)?"🔒 ":"")+n(i.price)+" XP"}</span></button>`}
 function pickPanel(i,sh,g){const own=!!sh.owned[i.id],on=sh.equipped[i.slot]===i.id,R=RARITY[i.r];const err=own?"":blocker(sh,i.id,g);

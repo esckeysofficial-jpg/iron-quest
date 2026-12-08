@@ -1,7 +1,7 @@
 /* Hero and train screens */
 /* hero */
 .hero{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
-.sprite{width:120px;height:160px;image-rendering:pixelated;background:var(--edge);border:3px solid var(--line)}
+.sprite{width:120px;height:180px;image-rendering:pixelated;background:var(--edge);border:3px solid var(--line)}
 .lvl{font-family:var(--px);font-size:22px;text-shadow:3px 3px 0 var(--accent)}
 .rank{font-size:16px;font-weight:800;letter-spacing:.08em;color:var(--gold)}
 .meter{height:14px;background:var(--edge);border:2px solid var(--edge);overflow:hidden}
@@ -92,8 +92,7 @@ textarea{width:100%;min-height:64px;resize:vertical}
 .shop-item .pr{font-size:13px;font-weight:800;color:var(--xp)}
 .seg button small{font-weight:500}
 .shop-top{align-items:center}
-.sprite.big{width:min(72vw,264px);height:auto;aspect-ratio:3/4}
-.hero .sprite{width:150px;height:200px}
-@media (max-width:380px){.hero .sprite{width:120px;height:160px}}
-.shop-item .sprite.mini{width:84px;height:112px}
+.scene{display:block;width:100%;height:auto;aspect-ratio:160/112;image-rendering:pixelated;border:3px solid var(--line);background:var(--edge)}
+.sprite{width:120px;height:180px}
+.shop-item .sprite.mini{width:84px;height:126px}
 .shop-grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
