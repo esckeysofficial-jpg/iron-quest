@@ -305,14 +305,40 @@ function setsTxt(sets){const out=[];let cur=null;
   for(const s of sets){const w=wtxt(s.w)+(s.wu?" wu":"");if(cur&&cur.w===w){cur.r.push(s.r)}else{cur={w,r:[s.r]};out.push(cur)}}
   return out.map(g=>g.w+(g.w==="BW"?" × ":" kg × ")+g.r.join("/")).join(", ")}
 /* ---------- gyms: free weights share one history; machines have their own weights per gym ---------- */
-const GYMS=["Lemon Skanstes","Lemon Imanta","KGR gym"];const BASE_GYM="Lemon Skanstes";
+/* default gyms for anyone who hasn't edited the list; the user's own list and main gym live in the plan (plan.gyms, plan.mainGym) */
+const GYMS=["Lemon Skanstes","Lemon Imanta","KGR gym"];const DEFAULT_MAIN_GYM="Lemon Skanstes";
 function gymList(){return (S.plan&&Array.isArray(S.plan.gyms)&&S.plan.gyms.length?S.plan.gyms:GYMS)}
-function curGym(){if(S._gymFor&&S._gymFor.gym)return S._gymFor.gym;if(S._inCurGym)return S.gym||BASE_GYM;S._inCurGym=true;try{const s=S.workouts&&S.day?S.workouts[sid(S.date,S.day)]:null;if(s&&s.gym)return s.gym}catch(_){}finally{S._inCurGym=false}return S.gym||BASE_GYM}
+/* main gym: its machine weights are the exercise's plain target, and old sessions saved without a gym belong to it */
+function mainGym(){const p=S.plan||{};if(p.mainGym)return p.mainGym;const L=gymList();return L.includes(DEFAULT_MAIN_GYM)?DEFAULT_MAIN_GYM:(L[0]||DEFAULT_MAIN_GYM)}
+function selGym(){return S.gym&&gymList().includes(S.gym)?S.gym:mainGym()}
+function gymName(v){return String(v||"").replace(/\s+/g," ").trim().slice(0,40)}
+function gymSetup(){S.plan=S.plan||{days:{}};const p=S.plan;const m=mainGym();p.gyms=[...gymList()];if(!p.gyms.includes(m))p.gyms.unshift(m);p.mainGym=m;return p}
+function addGym(v){const n=gymName(v);if(!n)return "Type a gym name";if(gymList().some(g=>g.toLowerCase()===n.toLowerCase()))return n+" is already in your list";
+  const p=gymSetup();p.gyms.push(n);logPlanChange("Gym added: "+n);savePlan();return ""}
+/* rename everywhere the name is stored: the list, past and current sessions, and per-gym machine weights */
+function renameGym(from,v){const n=gymName(v);if(!n)return "Type a gym name";if(n===from)return "";if(gymList().some(g=>g!==from&&g.toLowerCase()===n.toLowerCase()))return n+" is already in your list";
+  const p=gymSetup();p.gyms=p.gyms.map(g=>g===from?n:g);if(p.mainGym===from)p.mainGym=n;
+  for(const d of Object.keys(p.days||{}))for(const ex of (p.days[d]||[])){const gt=ex&&ex.gymTargets;if(gt&&Object.prototype.hasOwnProperty.call(gt,from)){if(!gt[n])gt[n]=gt[from];delete gt[from]}}
+  for(const w of Object.values(S.workouts||{}))if(w&&w.gym===from){const c=clone(w);c.gym=n;writeSession(c)}
+  if(S.gym===from){S.gym=n;try{localStorage.setItem("iq_gym",n)}catch(_){}}
+  logPlanChange(`Gym renamed: ${from} → ${n}`);savePlan();return ""}
+/* removing only hides the gym from the pickers; its sessions and machine weights are kept, so adding the name again restores them */
+function removeGym(g){if(g===mainGym())return "Your main gym can't be removed. Rename it instead";const p=gymSetup();if(!p.gyms.includes(g))return "";
+  p.gyms=p.gyms.filter(x=>x!==g);if(S.gym===g){S.gym=p.mainGym;try{localStorage.setItem("iq_gym",S.gym)}catch(_){}}
+  logPlanChange("Gym removed: "+g);savePlan();return ""}
+/* picker options: the list, plus the session's own gym if it was removed from the list since */
+function gymOpts(sel){const L=[...gymList()];if(sel&&!L.includes(sel))L.push(sel);return L.map(g=>`<option ${g===sel?"selected":""}>${esc(g)}</option>`).join("")}
+function gymManager(){const m=mainGym();return `<details class="small" id="gym-mgr" ${S.gymMgrOpen?"open":""}><summary class="muted" style="cursor:pointer">Manage gyms</summary>
+  <div style="margin-top:8px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;text-align:left">${gymList().map((g,i)=>`<input type="text" maxlength="40" value="${esc(g)}" data-gym-name="${i}" aria-label="Gym name" style="width:100%;min-width:0;box-sizing:border-box">
+    <button class="btn small alt" data-gym-rename="${i}">RENAME</button>${g===m?`<span class="small muted" style="text-align:center">MAIN</span>`:`<button class="btn small alt" data-gym-remove="${i}">REMOVE</button>`}`).join("")}
+  <input type="text" maxlength="40" id="gym-new" placeholder="New gym name" aria-label="New gym name" style="width:100%;min-width:0;box-sizing:border-box"><button class="btn small" id="gym-add" style="grid-column:span 2">ADD</button>
+  <span class="small muted" style="grid-column:1/-1">Machines keep their own weight per gym. Renaming updates past workouts too; removing a gym keeps its history.</span></div></details>`}
+function curGym(){if(S._gymFor&&S._gymFor.gym)return S._gymFor.gym;if(S._inCurGym)return selGym();S._inCurGym=true;try{const s=S.workouts&&S.day?S.workouts[sid(S.date,S.day)]:null;if(s&&s.gym)return s.gym}catch(_){}finally{S._inCurGym=false}return selGym()}
 function isMachine(k){return !/barbell|bench press|squat|deadlift|romanian|\bdb\b|dumbbell|\(kg each\)|pull-?up|chin-?up|\bdips?\b|bodyweight|treadmill|walk/i.test(String(k||""))}
 function gymT(p,k,g,raw){k=k||p.key;g=g||curGym();const r0=gymTraw(p,k,g);return raw||!r0||!isMachine(k)||/^First time/.test(r0)?r0:gymAdj(r0,k,g)}
-function gymTraw(p,k,g){if(!isMachine(k)||g===BASE_GYM)return p.target||"";const gt=p.gymTargets&&p.gymTargets[g];if(gt)return gt;
+function gymTraw(p,k,g){if(!isMachine(k)||g===mainGym())return p.target||"";const gt=p.gymTargets&&p.gymTargets[g];if(gt)return gt;
   return p.target?`First time at ${g}: find your working weight on set 1 (about 2 reps in reserve), then do the planned sets. It is saved as this gym's weight.`:""}
-function setT(p,k,g,val){if(!isMachine(k)||g===BASE_GYM){p.target=val;return}p.gymTargets=p.gymTargets||{};p.gymTargets[g]=val}
+function setT(p,k,g,val){if(!isMachine(k)||g===mainGym()){p.target=val;return}p.gymTargets=p.gymTargets||{};p.gymTargets[g]=val}
 /* coming back to a gym: scale its machine weight by how much stronger he got on that exercise at his other gyms since he was last here */
 function gymAdj(raw,k,g){try{const mine=history(k,g);if(!mine.length)return raw;const lastHere=mine[mine.length-1].date;let best=1,from="";
   for(const og of gymList()){if(og===g)continue;const h=history(k,og);const after=h.filter(r=>r.date>lastHere);if(!after.length)continue;const before=h.filter(r=>r.date<=lastHere);const ref=before.length?before[before.length-1]:after[0];
@@ -320,7 +346,7 @@ function gymAdj(raw,k,g){try{const mine=history(k,g);if(!mine.length)return raw;
   if(best<1.025)return raw;const m=String(raw).match(/(\d+(?:[.,]\d+)?)\s*kg/i);if(!m)return raw;const w0=+m[1].replace(",",".");const w1=Math.round(w0*best/2.5)*2.5;if(!(w1>w0))return raw;
   return String(raw).replace(m[0],wtxt(w1)+" kg")+` (adjusted from ${wtxt(w0)} kg: about ${Math.round((best-1)*100)}% stronger on it at ${from} since you were here on ${fmtDate(lastHere)})`}catch(_){return raw}}
 function bumpT(t,inc){return String(t).replace(/(\d+(?:[.,]\d+)?)(\s*kg)/i,(m,n,u)=>wtxt(Math.round((+String(n).replace(",",".")+inc)*100)/100)+u)}
-function history(key,gym){const g=gym||(isMachine(key)?curGym():null);const rows=[];for(const w of Object.values(S.workouts)){if(g&&(w.gym||BASE_GYM)!==g)continue;const ex=(w.exercises||[]).find(e=>e.key===key);if(ex&&ex.sets&&ex.sets.length)rows.push({date:w.date,day:w.day,sets:ex.sets,note:ex.note})}
+function history(key,gym){const g=gym||(isMachine(key)?curGym():null);const rows=[];for(const w of Object.values(S.workouts)){if(g&&(w.gym||mainGym())!==g)continue;const ex=(w.exercises||[]).find(e=>e.key===key);if(ex&&ex.sets&&ex.sets.length)rows.push({date:w.date,day:w.day,sets:ex.sets,note:ex.note})}
   rows.sort((a,b)=>a.date<b.date?-1:1);return rows}
 function allKeys(){const m={};for(const w of Object.values(S.workouts))for(const e of (w.exercises||[]))if(e.sets&&e.sets.length){if(!m[e.key]||m[e.key]<w.date)m[e.key]=w.date}return m}
 function lastBefore(key,date){const h=history(key).filter(r=>r.date<date);return h[h.length-1]||null}
@@ -441,7 +467,7 @@ function sessionKeys(){const keys=planList().map(p=>p.key);const s=sessionOrBlan
 function todaysSessions(date){return Object.values(S.workouts).filter(w=>w.date===(date||S.date))}
 function startSession(day,useChosenDate){
   if(!(useChosenDate&&S.viewPast))S.date=today();S.day=day;let s=session();
-  if(!s){s={date:S.date,day,exercises:planList(day).map(p=>({key:p.key,sets:[]})),notes:"",gym:S.gym||BASE_GYM,started:new Date().toISOString()};writeSession(s)}
+  if(!s){s={date:S.date,day,exercises:planList(day).map(p=>({key:p.key,sets:[]})),notes:"",gym:selGym(),started:new Date().toISOString()};writeSession(s)}
   else if(s.finished){s=clone(s);delete s.finished;writeSession(s)}
   const keepPast=useChosenDate&&S.viewPast&&S.date!==today();S.active=null;S.showMenu=false;S.viewPast=keepPast;S.tab="train";try{localStorage.setItem("iq_tab","train")}catch(e){}render();return s}
 /* strict matcher for program edits: exact name (ignoring case/punctuation) or a unique prefix; never fuzzy, so a gym-specific variant can't overwrite the main exercise */
@@ -868,7 +894,8 @@ function viewTrain(){
     ${tp.rest?`<div class="pnl"><span class="label">${esc(schedLabel(S.profile.schedule))}</span><h2>REST DAY</h2><p>Recover today: hit your protein, walk, sleep 7–9 hours. Next up is <b style="color:var(--gold)">${esc(nd||"")}</b> tomorrow. You can still train below if your plan changed.</p></div>`:""}
       <div class="pnl start ${tp.rest?"flat":""}"><span class="label">${fmtDate(S.date)}</span><h2>${tp.rest?"TRAIN ANYWAY?":"START TRAINING"}</h2>
       <p class="small muted">Tap a day, or type "${esc((nd||"").toLowerCase())} day" to the coach above.</p>
-      <label class="row" style="justify-content:center;gap:10px"><span class="label">Gym</span><select id="gym-sel" aria-label="Gym">${gymList().map(g=>`<option ${g===(S.gym||BASE_GYM)?"selected":""}>${esc(g)}</option>`).join("")}</select></label>
+      <label class="row" style="justify-content:center;gap:10px"><span class="label">Gym</span><select id="gym-sel" aria-label="Gym">${gymOpts(selGym())}</select></label>
+      ${gymManager()}
       <div class="row">${dayList().map(d=>`<button class="btn ${d===nd?"":"alt"}" data-start="${esc(d)}">${esc(d.toUpperCase())}</button>`).join("")}</div>
       ${nd?`<span class="small muted">Up next: <b style="color:var(--gold)">${esc(nd)}</b></span>`:""}</div>
       ${((S.plan&&S.plan.changes)||[]).length?`<div class="pnl flat"><h2>PLAN UPDATES</h2><div class="feed">${S.plan.changes.slice(0,4).map(c=>`<div><span>${esc(c.text)}</span><span class="muted">${fmtDate(c.date)}</span></div>`).join("")}</div><span class="small muted">Block week ${blockWeeks()+1}. Your coach changes exercises when the numbers say so.</span></div>`:""}
@@ -878,7 +905,7 @@ function viewTrain(){
   if(!S.active||!keys.includes(S.active)){S.active=keys.find(k=>{const e=s.exercises.find(x=>x.key===k);const p=plan.find(x=>x.key===k);return !e||work(e.sets).length<(p&&p.sets||3)})||keys[0]||null}
   const mins=s.started&&!s.finished?Math.max(0,Math.round((Date.now()-new Date(s.started))/60000)):null;
   const nWork=s.exercises.reduce((a,e)=>a+e.sets.length,0);
-  let h=`<div class="row between"><div><h2>${esc(s.day.toUpperCase())} · ${fmtDate(s.date).toUpperCase()}</h2>${s.finished?`<span class="small muted">${esc(s.gym||BASE_GYM)}</span>`:`<select id="gym-cur" aria-label="Gym" style="font-size:14px;padding:4px 6px;margin-top:4px">${gymList().map(g=>`<option ${g===(s.gym||BASE_GYM)?"selected":""}>${esc(g)}</option>`).join("")}</select>`}</div><div class="row">${s.finished?`<span class="badge b-up">DONE</span>`:mins!=null?`<span class="small muted" id="elapsed">⏱ ${mins} min</span>`:""}${s.finished?"":`<button class="btn small alt" data-cancel="1">✕ CANCEL</button>`}</div></div>
+  let h=`<div class="row between"><div><h2>${esc(s.day.toUpperCase())} · ${fmtDate(s.date).toUpperCase()}</h2>${s.finished?`<span class="small muted">${esc(s.gym||mainGym())}</span>`:`<select id="gym-cur" aria-label="Gym" style="font-size:14px;padding:4px 6px;margin-top:4px">${gymOpts(s.gym||mainGym())}</select>`}</div><div class="row">${s.finished?`<span class="badge b-up">DONE</span>`:mins!=null?`<span class="small muted" id="elapsed">⏱ ${mins} min</span>`:""}${s.finished?"":`<button class="btn small alt" data-cancel="1">✕ CANCEL</button>`}</div></div>
   ${S.cancelAsk?`<div class="banner"><p>${nWork?`Delete this workout and its <b>${nWork} logged set${nWork>1?"s":""}</b>? This can't be undone.`:"Cancel this workout? Nothing has been logged yet."}</p><div class="row" style="margin-top:10px"><button class="btn small" id="cancel-yes">${nWork?"YES, DELETE IT":"YES, CANCEL"}</button><button class="btn small alt" id="cancel-no">KEEP TRAINING</button></div></div>`:""}`;
   if(s.finished)h+=report(s);
   const cn=S.plan&&(S.plan.dayNotes||{})[S.day];if(cn&&!s.finished)h+=`<div class="note"><b>Coach:</b> ${esc(cn)}</div>`;
@@ -943,17 +970,17 @@ function effTarget(t,last){let x=fillTarget(t,last&&last.sets);const c=last&&pro
   return x+` · ✔ all reps hit ${fmtDate(last.date)}`}
 function queueCatchUp(){clearTimeout(S._cuT);S._cuT=setTimeout(()=>{try{catchUpTargets()}catch(_){}},2000)}
 function catchUpTargets(){if(!S.plan||!S.plan.days||!Object.keys(S.workouts||{}).length)return;let ch=false;
-  try{for(const g of gymList()){S._gymFor={gym:g};for(const d of dayList())for(const p of planList(d)){if(g!==BASE_GYM&&!(isMachine(p.key)&&p.gymTargets&&p.gymTargets[g]))continue;const cur=gymT(p,p.key,g,true);if(!cur)continue;const last=lastBefore(p.key,today());if(!last)continue;
-    const nt=effTarget(cur,last);if(nt!==cur&&!/✔ all reps hit/.test(nt)){logPlanChange(`${d} · ${p.key}${g!==BASE_GYM?" @ "+g:""}: ${cur} → ${nt}`);setT(p,p.key,g,nt);ch=true}}}}finally{S._gymFor=null}
+  try{for(const g of gymList()){S._gymFor={gym:g};for(const d of dayList())for(const p of planList(d)){if(g!==mainGym()&&!(isMachine(p.key)&&p.gymTargets&&p.gymTargets[g]))continue;const cur=gymT(p,p.key,g,true);if(!cur)continue;const last=lastBefore(p.key,today());if(!last)continue;
+    const nt=effTarget(cur,last);if(nt!==cur&&!/✔ all reps hit/.test(nt)){logPlanChange(`${d} · ${p.key}${g!==mainGym()?" @ "+g:""}: ${cur} → ${nt}`);setT(p,p.key,g,nt);ch=true}}}}finally{S._gymFor=null}
   if(ch)savePlan()}
-function autoTargets(s){if(!S.plan||!s)return;let ch=false;const L=planList(s.day);const g=s.gym||BASE_GYM;S._gymFor=s;
+function autoTargets(s){if(!S.plan||!s)return;let ch=false;const L=planList(s.day);const g=s.gym||mainGym();S._gymFor=s;
   try{for(const e of s.exercises||[]){const p=L.find(x=>x.key===e.key);const ws=work(e.sets);if(!p||!ws.length)continue;const mach=isMachine(e.key);
-    if(mach&&g!==BASE_GYM&&!(p.gymTargets&&p.gymTargets[g])){const top=Math.max(...ws.map(x=>+x.w||0));const at=ws.filter(x=>(+x.w||0)===top);const base=String(p.target||"").replace(/\([^)]*\)/g," ");
+    if(mach&&g!==mainGym()&&!(p.gymTargets&&p.gymTargets[g])){const top=Math.max(...ws.map(x=>+x.w||0));const at=ws.filter(x=>(+x.w||0)===top);const base=String(p.target||"").replace(/\([^)]*\)/g," ");
       const goal=(base.match(/\d+(?:\/\d+)+/)||[null])[0]||Array(p.sets||at.length).fill(Math.max(...at.map(x=>x.r))).join("/");const im=base.match(/then\s*\+\s*(\d+(?:[.,]\d+)?)\s*kg/i);const inc=im?+im[1].replace(",","."):2.5;
       const nt=`${wtxt(top)} kg, build to ${goal}, then +${wtxt(inc)} kg (first session at ${g}: ${at.map(x=>x.r).join("/")} done ${fmtDate(s.date)})`;setT(p,e.key,g,nt);logPlanChange(`${s.day} · ${e.key} @ ${g}: starting weight saved → ${nt}`);ch=true;continue}
     const cur=gymT(p,e.key,g);if(!cur)continue;const nt=effTarget(cur,{date:s.date,sets:e.sets});
-    const stored=(mach&&g!==BASE_GYM)?(p.gymTargets||{})[g]:p.target;const fin=/✔ all reps hit/.test(nt)?cur:nt;
-    if(fin!==stored){setT(p,e.key,g,fin);logPlanChange(`${s.day} · ${e.key}${mach&&g!==BASE_GYM?" @ "+g:""}: ${stored||"-"} → ${fin}`);ch=true}}}
+    const stored=(mach&&g!==mainGym())?(p.gymTargets||{})[g]:p.target;const fin=/✔ all reps hit/.test(nt)?cur:nt;
+    if(fin!==stored){setT(p,e.key,g,fin);logPlanChange(`${s.day} · ${e.key}${mach&&g!==mainGym()?" @ "+g:""}: ${stored||"-"} → ${fin}`);ch=true}}}
   finally{S._gymFor=null}if(ch)savePlan()}
 function planEntry(k){const _pe=_planEntry(k);if(_pe)return _pe;const se=sessEx(k);return se&&se.target?{key:k,target:se.target,sets:se.planned||3,muscle:muscleOf(k)}:_pe}
 function _planEntry(k){for(const d of [S.day,...dayList()]){const p=planList(d).find(x=>x.key===k);if(p)return p}return null}
@@ -1110,6 +1137,12 @@ function bind(){
   if($("edit-profile"))$("edit-profile").onclick=()=>{S.editing=true;S.reg=null;window.scrollTo(0,0);render()};
   v.querySelectorAll("[data-start]").forEach(b=>b.onclick=()=>{const d=b.dataset.start;const past=S.viewPast&&S.date!==today();startSession(d,true);if(!past)coachStart(d)});
   v.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{S.active=S.active===b.dataset.act?null:b.dataset.act;render()});
+  if($("gym-mgr"))$("gym-mgr").ontoggle=e=>{S.gymMgrOpen=e.target.open};
+  const gymDone=err=>{if(err){toast(err.toUpperCase());return}S.gymMgrOpen=true;render()};
+  v.querySelectorAll("[data-gym-rename]").forEach(b=>b.onclick=()=>{const i=+b.dataset.gymRename;const g=gymList()[i];const inp=v.querySelector(`[data-gym-name="${i}"]`);if(g&&inp){const err=renameGym(g,inp.value);gymDone(err);if(!err&&gymName(inp.value)!==g)toast("GYM RENAMED")}});
+  v.querySelectorAll("[data-gym-name]").forEach(inp=>inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();const b=v.querySelector(`[data-gym-rename="${inp.dataset.gymName}"]`);if(b)b.click()}});
+  v.querySelectorAll("[data-gym-remove]").forEach(b=>b.onclick=()=>{const g=gymList()[+b.dataset.gymRemove];if(!g)return;const err=removeGym(g);gymDone(err);if(!err)toast("GYM REMOVED: "+g.toUpperCase())});
+  if($("gym-add")){const add=()=>{const v0=$("gym-new").value;const err=addGym(v0);gymDone(err);if(!err)toast("GYM ADDED: "+gymName(v0).toUpperCase())};$("gym-add").onclick=add;$("gym-new").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();add()}}}
   if($("t-date"))$("t-date").onchange=e=>{S.date=e.target.value||today();S.day=null;S.active=null;S.showMenu=false;S.viewPast=S.date!==today();render()};
   if($("t-today"))$("t-today").onclick=()=>{S.date=today();S.viewPast=false;S.day=null;S.active=null;S.showMenu=true;render()};
   v.querySelectorAll("[data-report]").forEach(b=>b.onclick=()=>openReport(b.dataset.report,false));
@@ -1170,10 +1203,10 @@ ${S.memory.slice(0,6000)}
 
 `:""}PROGRESSION: the "target" shown for each exercise in STATE is computed by the app from his logged sets and is the source of truth. It OVERRIDES older weights in coach rules, coach notes, day notes or memory. Never tell him an older/lower weight than that target; if a target ends with "✔ all reps hit", decide whether to add weight (not for deliberately light or fixed work such as the light squat) and call update_target. TARGETS: never tell him to "find weight" when that exercise has history; give the weight from his last session. When a "find weight" exercise is done, call update_target with the weight he used. SHARED CHAT: this conversation is the same one he has with his coach in his Claude chat. Earlier coach messages here may have been written there; treat them as your own decisions and stay consistent with them. You are the same coach: you log, coach set by set, and may change the program yourself (update_target / replace_exercise / remove_exercise), announcing each change.
 
-${(()=>{const b=(S.briefings||{})[isoShift(today(),-1)];return b&&b.text?"LAST NIGHT'S EVENING BRIEFING (you wrote it; it is the first message in today's chat; stay consistent with it):\n"+b.text.slice(0,1500)+"\n\n":""})()}DIFFERENT GYM / MACHINE MISSING: never change the program for a one-off. Use add_exercise (with sets + target, so the card shows today's volume) for the substitute, and remove_exercise with today_only=true for exercises he won't do today. Gym-specific variants get their own names (e.g. 'Lat pulldown (KGR gym, straps)'); program edits (update_target, replace_exercise, remove_exercise without today_only) use the EXACT name from FULL PLAN and never touch a variant. Keep the same set counts as the exercise it replaces unless you say why.
+${(()=>{const b=(S.briefings||{})[isoShift(today(),-1)];return b&&b.text?"LAST NIGHT'S EVENING BRIEFING (you wrote it; it is the first message in today's chat; stay consistent with it):\n"+b.text.slice(0,1500)+"\n\n":""})()}DIFFERENT GYM / MACHINE MISSING: never change the program for a one-off. Use add_exercise (with sets + target, so the card shows today's volume) for the substitute, and remove_exercise with today_only=true for exercises he won't do today. Gym-specific variants get their own names (e.g. 'Lat pulldown (${gymList().find(g=>g!==mainGym())||"other gym"}, straps)'); program edits (update_target, replace_exercise, remove_exercise without today_only) use the EXACT name from FULL PLAN and never touch a variant. Keep the same set counts as the exercise it replaces unless you say why.
 SESSION LENGTH: if he forgot to press finish or the time is wrong, fix it with manage edit_session (duration_min) and judge the session by the corrected time.
 MANAGE ACTIONS (tool 'manage', args): show_meal_template {name}; save_meal_template {name, items:[{name,kcal,protein,sat_fat,plant}]} (create or overwrite: to fix a saved meal, show it, then save the corrected full list); rename_meal_template {name,new_name}; delete_meal_template {name}; edit_food {date, item (1-based number from get_food_log), name?, kcal?, protein?, sat_fat?, plant?}; delete_food {date, item}; edit_session {date?, day?, duration_min?, started?, ended?, notes?, remove_empty?}; set_rest {exercise, seconds}; set_nutrition {kcal?, protein_min?, protein_max?, sat_fat_max?, reason}; set_coach_note {note, next_day?}; supplements {action:add|remove, name, dose?, when}; add_exercise {name, sets?, target?, rest?}; remove_exercise {exercise, reason, today_only?, day?}; get_history {exercise}; get_chat {date}.
-GYMS: he trains at Lemon Skanstes (main), Lemon Imanta and KGR gym; every session has a gym (STATE shows today's). Free weights (barbell, dumbbells, bodyweight) share one target and history across gyms. Machines and cables have their own weight per gym, and the targets and 'last' results in STATE are already for today's gym. First time on a machine at a gym: he finds the weight on set 1 and the app saves it as that gym's weight when he finishes. When he comes back to a gym after progressing a machine exercise elsewhere, the app raises that gym's weight by the same percentage (the target then says 'adjusted from ...'); use that adjusted weight. The exercises are the same in every gym; never rename an exercise for a gym. If he says he's at another gym, call start_session with gym.
+GYMS: he trains at ${(()=>{const m=mainGym();const o=gymList().filter(g=>g!==m);return m+" (main)"+(o.length?(o.length>1?", "+o.slice(0,-1).join(", ")+" and ":" and ")+o[o.length-1]:"")})()}; every session has a gym (STATE shows today's). Free weights (barbell, dumbbells, bodyweight) share one target and history across gyms. Machines and cables have their own weight per gym, and the targets and 'last' results in STATE are already for today's gym. First time on a machine at a gym: he finds the weight on set 1 and the app saves it as that gym's weight when he finishes. When he comes back to a gym after progressing a machine exercise elsewhere, the app raises that gym's weight by the same percentage (the target then says 'adjusted from ...'); use that adjusted weight. The exercises are the same in every gym; never rename an exercise for a gym. If he says he's at another gym, call start_session with gym.
 ONE REPLY, ONE TIME: do all tool calls first, then write your reply once at the end. Never write text before a tool call and then repeat it after. SET COUNTS: say which set number is done only from the log_set result or STATE ("Sets so far"), never from memory; if his message repeats a set that the app already shows, don't count it twice.
 TODAY'S CONVERSATION: you receive the whole of today's chat. Plans he mentioned earlier today (a restaurant dinner, travel, a meal he already planned, how he feels) still apply hours later: build on them and never ask him to repeat them.
 YOU CAN CHANGE EVERYTHING: you are his full coach inside the app. Never say you can't change something or that he must do it himself or in his Claude chat. Saved meals, logged food, rest timers, nutrition targets (calories, protein, saturated-fat max), supplements, coach note and the program can all be changed: use the direct tools, or the manage tool for everything else (e.g. fix a saved meal: manage show_meal_template, then manage save_meal_template with the corrected full item list). Only if a tool call actually fails, say what failed.
