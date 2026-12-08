@@ -2,6 +2,7 @@
 import {S} from "../core/state.js";
 import {bestMetric,foodTotals,history,metric,streak,trend,work} from "./stats.js";
 import {bossState} from "./bosses.js";
+import {buildScore} from "./build.js";
 
 /* ---------- game ---------- */
 const RANKS=[[1,"ROOKIE"],[5,"LIFTER"],[10,"WARRIOR"],[15,"CHAMPION"],[20,"TITAN"],[30,"LEGEND"]];
@@ -30,7 +31,7 @@ function computeGame(){
   const cut=start===goal?0:Math.max(0,Math.min(1,lose?(start-cur)/(start-goal):(cur-start)/(goal-start)));
   feed.sort((a,b)=>a.d<b.d?1:-1);
   return {xp,lvl,rest,next:need(lvl),rank:RANKS.filter(r=>lvl>=r[0]).pop()[1],feed:feed.slice(0,8),quests,cut,cur,goal,start,lose,tr,st,
-    bench:bestMetric("Barbell bench press"),squat:bestMetric(p.bossKey||"Back squat"),pull:bestMetric("Pull-ups (bodyweight)")};
+    build:buildScore(S.workouts),bench:bestMetric("Barbell bench press"),squat:bestMetric(p.bossKey||"Back squat"),pull:bestMetric("Pull-ups (bodyweight)")};
 }
 
 export {computeGame};

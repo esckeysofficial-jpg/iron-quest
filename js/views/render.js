@@ -10,6 +10,7 @@ import {viewHero} from "./hero.js";
 import {viewTrain} from "./train.js";
 import {viewProgress} from "./progress.js";
 import {viewFood} from "./food.js";
+import {drawShop,viewShop} from "./shop.js";
 import {bind} from "./bind.js";
 import {coachChrome,renderReport} from "../coach/chat.js";
 
@@ -26,11 +27,11 @@ function render(){
   else if(S.profile===undefined)html+=`<div class="pnl"><span class="label">Loading your player…</span></div>`;
   else if(S.checkin)html+=viewCheckin();
   else if(onboarding)html+=viewRegister();
-  else html+=({hero:viewHero,train:viewTrain,progress:viewProgress,food:viewFood}[S.tab]||viewTrain)();
+  else html+=({hero:viewHero,train:viewTrain,progress:viewProgress,food:viewFood,shop:viewShop}[S.tab]||viewTrain)();
   $("view").innerHTML=html;bind();
   if(onboarding){const cv=$("prev-cv");if(cv)drawHero(cv,1,0,0,S.reg&&S.reg.look)}
   renderReport();
-  if(S.tab==="hero"&&!onboarding)animate();document.querySelectorAll("canvas.boss-art").forEach(cv=>drawBoss(cv,+cv.dataset.art||0));
+  if(S.tab==="hero"&&!onboarding)animate();if(S.tab==="shop"&&!onboarding)drawShop();document.querySelectorAll("canvas.boss-art").forEach(cv=>drawBoss(cv,+cv.dataset.art||0));
   coachChrome();
   try{checkBossWins()}catch(e){}
 }
