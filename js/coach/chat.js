@@ -85,7 +85,9 @@ function parseSet(t){t=t.trim().toLowerCase().replace(",",".");let rir=null;
 function parseStart(t){t=t.trim().toLowerCase().replace(/!+$/,"");if(t.split(/\s+/).length>4||!/^[a-z0-9 ]+$/.test(t))return null;return normDay(t)}
 
 async function send(raw){
-  const text=String(raw||"").trim();const photo=S.photo;if(!text&&!photo)return;if(AI.busy){toast("COACH IS THINKING…");return}
+  const text=String(raw||"").trim();const photo=S.photo;if(!text&&!photo)return;
+  /* sets (x8, 60x8, chips) are logged even while the coach is still answering: its reply is queued after the current one */
+  if(AI.busy&&!(!photo&&S.tab==="train"&&session()&&S.active&&parseSet(text))){toast("COACH IS THINKING…");return}
   pushMsg("u",text||"📷 photo");S.photo=null;$("photo-chip").hidden=true;
   const day=!photo&&parseStart(text);
   if(day){const existed=!!S.workouts[sid(today(),day)];startSession(day);

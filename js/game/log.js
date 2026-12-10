@@ -1,5 +1,5 @@
 // Sessions, logging sets and food, meal templates
-import {S} from "../core/state.js";
+import {$,S} from "../core/state.js";
 import {clone,dateObj,isoDate,sid,toast,today,wtxt} from "../core/util.js";
 import {planList,restFor} from "./plan.js";
 import {bestMetric,foodTotals,metric,selGym,setsTxt} from "./stats.js";
@@ -37,8 +37,12 @@ function logSet(key,w,r,rir,wu){
   const t=targetSet(key);const keepW=wu&&S.draft[key]?S.draft[key].w:set.w;
   S.draft[key]={w:wu?keepW:set.w,r:wu?(S.draft[key]?S.draft[key].r:set.r):(t&&Math.abs(t.w-set.w)<0.01?t.r:set.r),rir:"",wu:false};
   const after=metric(e.sets);const pr=!wu&&before&&after&&after.kind===before.kind&&after.v>before.v+0.05;
-  if(pr&&!logSet._pr[key+S.date]){logSet._pr[key+S.date]=1;const u=after.kind==="reps"?" reps":" kg";celebrate({type:"pr",what:key,set:`${wtxt(set.w)}${set.w?" kg":""} × ${set.r}`,detail:after.kind==="reps"?`Best set: ${before.v} → ${after.v} reps`:`Estimated max: ${before.v.toFixed(1)} → ${after.v.toFixed(1)} kg`,xp:50})}else toast(wu?"WARM-UP +2 XP":`${wtxt(set.w)} × ${set.r} · +10 XP`);
-  startRest(restFor(key,wu));renderSoft();return {key,sets:e.sets,pr}}
+  if(pr&&!logSet._pr[key+S.date]){logSet._pr[key+S.date]=1;const u=after.kind==="reps"?" reps":" kg";celebrate({type:"pr",what:key,set:`${wtxt(set.w)}${set.w?" kg":""} × ${set.r}`,detail:after.kind==="reps"?`Best set: ${before.v} → ${after.v} reps`:`Estimated max: ${before.v.toFixed(1)} → ${after.v.toFixed(1)} kg`,xp:50})}else{const n=e.sets.filter(x=>!x.wu).length;const pl=(planList(s.day).find(x=>x.key===key)||{}).sets;
+    toast(wu?`✔ WARM-UP ${wtxt(set.w)} × ${set.r} · +2 XP`:`✔ SET ${n}${pl?"/"+pl:""} LOGGED · ${wtxt(set.w)} × ${set.r} · +10 XP`+(pl&&n===pl?" · DONE!":""))}
+  S.justLogged={key,i:e.sets.indexOf(set),at:Date.now()};try{navigator.vibrate&&navigator.vibrate(30)}catch(_){}
+  startRest(restFor(key,wu));clearTimeout(logSet._t);logSet._t=setTimeout(()=>{const b=$("log-set");if(b&&b.classList.contains("logged")){b.classList.remove("logged");b.textContent="⚔ LOG SET +10 XP"}},1500);
+  /* redraw the card even when the weight/reps box still has focus: iPhone keeps it focused after tapping LOG SET, and renderSoft would skip the redraw, so the set looked like it was never logged */
+  const a=document.activeElement;if(a&&/^in-(w|r|rir|wu)$/.test(a.id||"")){a.blur();render()}else renderSoft();return {key,sets:e.sets,pr}}
 logSet._pr={};
 function reorder(s){const order=planList(s.day).map(p=>p.key);s.exercises.sort((a,b)=>{const ia=order.indexOf(a.key),ib=order.indexOf(b.key);return (ia<0?99:ia)-(ib<0?99:ib)})}
 function addFood(date,it){const m=clone(S.meals[date]||{date,items:[]});m.items.push({...it,at:it.at||new Date().toISOString()});S.meals[date]=m;save("log/meals/"+date,m);renderSoft();return foodTotals(m)}

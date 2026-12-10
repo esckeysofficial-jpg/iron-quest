@@ -6,6 +6,9 @@ import {gymManager,gymOpts,gymT,lastBefore,mainGym,schedLabel,selGym,setsTxt,tod
 import {session,sessionKeys,todaysSessions} from "../game/log.js";
 import {blockWeeks,cleanT,defaults,effTarget,lastAt,report,targetSet} from "../game/targets.js";
 
+/* "last time at 60 kg: 8/7/6" for the weight now in the box; updated live when + / − is tapped */
+function setlineW(w,k){k=k||S.active;const last=lastBefore(k,S.date);if(!last)return "first time";const atW=lastAt(last,w);
+  return atW.length?`last time at ${wtxt(w)}${+w?" kg":""}: <b>${atW.map(x=>x.r).join("/")}</b>`:`no ${wtxt(w)}${+w?" kg":""} sets last time`}
 function viewTrain(){
   if(!S.day&&!S.showMenu){const t=todaysSessions().filter(w=>!w.finished);if(t.length)S.day=t[0].day}
   let s=S.showMenu?null:session();
@@ -34,17 +37,18 @@ function viewTrain(){
   for(const k of keys){
     const p=plan.find(x=>x.key===k)||{};const e=s.exercises.find(x=>x.key===k)||{sets:[]};
     const last=lastBefore(k,S.date);const act=S.active===k;const n=work(e.sets).length;const done=p.sets&&n>=p.sets;
+    const jl=S.justLogged&&S.justLogged.key===k&&Date.now()-S.justLogged.at<1500?S.justLogged:null;const fx=jl?` style="animation-delay:-${Date.now()-jl.at}ms"`:"";
     h+=`<div class="card ${act?"active":done?"done":""}"><button class="ex-head" data-act="${esc(k)}" aria-expanded="${act}">
         <div><div class="ex-name">${esc(k)}</div>${(()=>{const tt=gymT(p,k);return tt?`<div class="ex-target">▸ ${esc(cleanT(effTarget(tt,last)))}</div>`:""})()}<div class="ex-last">${last?`Last ${fmtDate(last.date)}: ${esc(setsTxt(last.sets))}`:"No previous record"}</div></div>
-        <div class="ex-count">${n}${p.sets?`<small>/${p.sets}</small>`:""}</div></button>`;
+        <div class="ex-count${jl?" bump":""}"${fx}>${n}${p.sets?`<small>/${p.sets}</small>`:""}</div></button>`;
     if(!act&&e.sets.length)h+=`<div class="ex-today small">${esc(setsTxt(e.sets))}</div>`;
     if(act){const d=S.draft[k]||defaults({...e,key:k},last);S.draft[k]=d;
-      const lw=last?work(last.sets):[];const tg=targetSet(k);const atW=lastAt(last,d.w);
+      const lw=last?work(last.sets):[];const tg=targetSet(k);
       const wuDone=e.sets.filter(x=>x.wu).map(x=>x.w+"x"+x.r);const workW=work(e.sets).length?0:(lw[0]?lw[0].w:+d.w);
       const warm=isBarbell(k)&&!work(e.sets).length&&workW>=40?[[20,10],[r25(workW*.4),8],[r25(workW*.6),5],[r25(workW*.8),3]].filter((x,i,a)=>x[0]>=20&&(i===0||x[0]>a[i-1][0])).filter(x=>!wuDone.includes(x[0]+"x"+x[1])):[];
       h+=`<div class="ex-body">
-        <div class="setline">Set <b>${n+1}</b>${p.sets?` of ${p.sets}`:""}${tg?` · target <b>${wtxt(tg.w)} × ${tg.r}</b>`:""} · ${last?(atW.length?`last time at ${wtxt(d.w)}${+d.w?" kg":""}: <b>${atW.map(x=>x.r).join("/")}</b>`:`no ${wtxt(d.w)}${+d.w?" kg":""} sets last time`):"first time"}</div>
-        ${e.sets.length?`<div class="sets">${e.sets.map((x,i)=>`<span class="set ${x.wu?"wu":""}">${wtxt(x.w)} × ${x.r}${x.rir!=null?` <small>RIR ${x.rir}</small>`:""}${x.wu?" <small>wu</small>":""}<button data-rm="${i}" aria-label="Remove set">×</button></span>`).join("")}</div>`:""}
+        <div class="setline">Set <b>${n+1}</b>${p.sets?` of ${p.sets}`:""}${tg?` · target <b>${wtxt(tg.w)} × ${tg.r}</b>`:""} · <span id="setline-w">${setlineW(d.w,k)}</span></div>
+        ${e.sets.length?`<div class="sets">${e.sets.map((x,i)=>`<span class="set ${x.wu?"wu":""}${jl&&jl.i===i?" new":""}"${jl&&jl.i===i?fx:""}>${wtxt(x.w)} × ${x.r}${x.rir!=null?` <small>RIR ${x.rir}</small>`:""}${x.wu?" <small>wu</small>":""}<button data-rm="${i}" aria-label="Remove set">×</button></span>`).join("")}</div>`:""}
         ${warm.length?`<div class="helper">${wuDone.length?"Next warm-up":"Warm-up"}: ${warm.map(x=>`<button data-wu="${x[0]},${x[1]}">${x[0]}×${x[1]}</button>`).join("")}<span>tap to log</span></div>`:""}
         <div class="logger">
           <div class="stepper"><span class="label">kg (0 = bodyweight)</span><div class="step"><button data-st="w" data-d="-2.5" aria-label="Less weight">−</button><input id="in-w" inputmode="decimal" value="${d.w}" aria-label="Weight"><button data-st="w" data-d="2.5" aria-label="More weight">+</button></div></div>
@@ -52,7 +56,7 @@ function viewTrain(){
           ${isBarbell(k)?`<div class="helper full" id="plates">Plates per side: <b>${plates(+d.w||0)}</b></div>`:""}
           <div class="opts full"><label>RIR <select id="in-rir">${["","0","1","2","3","4"].map(o=>`<option value="${o}" ${String(d.rir)===o?"selected":""}>${o===""?"–":o}</option>`).join("")}</select></label>
             <label><input type="checkbox" id="in-wu" ${d.wu?"checked":""}> Warm-up</label><span class="small muted">Rest ${Math.round(restFor(k)/60*10)/10} min</span></div>
-          <button class="btn full" id="log-set">⚔ LOG SET +10 XP</button>
+          <button class="btn full${jl?" logged":""}" id="log-set"${fx}>${jl?(done?"✔ LOGGED · EXERCISE DONE":`✔ LOGGED · SET ${n+1} NEXT`):"⚔ LOG SET +10 XP"}</button>
         </div></div>`}
     h+=`</div>`}
   h+=`<div class="add"><input id="new-ex" placeholder="Add exercise (name + machine/grip)" aria-label="New exercise"><button class="btn small alt" id="add-ex">ADD</button></div>
@@ -61,4 +65,4 @@ function viewTrain(){
   return h;
 }
 
-export {viewTrain};
+export {setlineW,viewTrain};
