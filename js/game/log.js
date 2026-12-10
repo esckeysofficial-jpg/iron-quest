@@ -2,7 +2,7 @@
 import {$,S} from "../core/state.js";
 import {clone,dateObj,isoDate,sid,toast,today,wtxt} from "../core/util.js";
 import {planList,restFor} from "./plan.js";
-import {bestMetric,foodTotals,metric,selGym,setsTxt} from "./stats.js";
+import {bestMetric,foodTotals,metric,selGym,setsTxt,work} from "./stats.js";
 import {save} from "../core/sync.js";
 import {startRest} from "../views/rest-timer.js";
 import {celebrate} from "./celebrate.js";
@@ -34,7 +34,7 @@ function logSet(key,w,r,rir,wu){
   const set={w:+w||0,r:+r};if(rir!=null&&rir!==""&&!isNaN(+rir))set.rir=+rir;if(wu)set.wu=true;e.sets.push(set);
   if(!s.started)s.started=new Date().toISOString();
   reorder(s);writeSession(s);S.active=key;
-  const t=targetSet(key);const keepW=wu&&S.draft[key]?S.draft[key].w:set.w;
+  const t=targetSet(key,work(e.sets).length);const keepW=wu&&S.draft[key]?S.draft[key].w:set.w;
   S.draft[key]={w:wu?keepW:set.w,r:wu?(S.draft[key]?S.draft[key].r:set.r):(t&&Math.abs(t.w-set.w)<0.01?t.r:set.r),rir:"",wu:false};
   const after=metric(e.sets);const pr=!wu&&before&&after&&after.kind===before.kind&&after.v>before.v+0.05;
   if(pr&&!logSet._pr[key+S.date]){logSet._pr[key+S.date]=1;const u=after.kind==="reps"?" reps":" kg";celebrate({type:"pr",what:key,set:`${wtxt(set.w)}${set.w?" kg":""} × ${set.r}`,detail:after.kind==="reps"?`Best set: ${before.v} → ${after.v} reps`:`Estimated max: ${before.v.toFixed(1)} → ${after.v.toFixed(1)} kg`,xp:50})}else{const n=e.sets.filter(x=>!x.wu).length;const pl=(planList(s.day).find(x=>x.key===key)||{}).sets;

@@ -43,11 +43,11 @@ function viewTrain(){
         <div class="ex-count${jl?" bump":""}"${fx}>${n}${p.sets?`<small>/${p.sets}</small>`:""}</div></button>`;
     if(!act&&e.sets.length)h+=`<div class="ex-today small">${esc(setsTxt(e.sets))}</div>`;
     if(act){const d=S.draft[k]||defaults({...e,key:k},last);S.draft[k]=d;
-      const lw=last?work(last.sets):[];const tg=targetSet(k);
+      const lw=last?work(last.sets):[];const tg=targetSet(k,n);
       const wuDone=e.sets.filter(x=>x.wu).map(x=>x.w+"x"+x.r);const workW=work(e.sets).length?0:(lw[0]?lw[0].w:+d.w);
       const warm=isBarbell(k)&&!work(e.sets).length&&workW>=40?[[20,10],[r25(workW*.4),8],[r25(workW*.6),5],[r25(workW*.8),3]].filter((x,i,a)=>x[0]>=20&&(i===0||x[0]>a[i-1][0])).filter(x=>!wuDone.includes(x[0]+"x"+x[1])):[];
       h+=`<div class="ex-body">
-        <div class="setline">Set <b>${n+1}</b>${p.sets?` of ${p.sets}`:""}${tg?` · target <b>${wtxt(tg.w)} × ${tg.r}</b>`:""} · <span id="setline-w">${setlineW(d.w,k)}</span></div>
+        <div class="setline">Set <b>${n+1}</b>${p.sets?` of ${p.sets}`:""}${tg?` · target <b>${wtxt(tg.w)} × ${tg.rTxt}</b>`:""} · <span id="setline-w">${setlineW(d.w,k)}</span></div>
         ${e.sets.length?`<div class="sets">${e.sets.map((x,i)=>`<span class="set ${x.wu?"wu":""}${jl&&jl.i===i?" new":""}"${jl&&jl.i===i?fx:""}>${wtxt(x.w)} × ${x.r}${x.rir!=null?` <small>RIR ${x.rir}</small>`:""}${x.wu?" <small>wu</small>":""}<button data-rm="${i}" aria-label="Remove set">×</button></span>`).join("")}</div>`:""}
         ${warm.length?`<div class="helper">${wuDone.length?"Next warm-up":"Warm-up"}: ${warm.map(x=>`<button data-wu="${x[0]},${x[1]}">${x[0]}×${x[1]}</button>`).join("")}<span>tap to log</span></div>`:""}
         <div class="logger">
