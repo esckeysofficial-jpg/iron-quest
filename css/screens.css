@@ -96,3 +96,15 @@ textarea{width:100%;min-height:64px;resize:vertical}
 .sprite{width:120px;height:180px}
 .shop-item .sprite.mini{width:84px;height:126px}
 .shop-grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+/* feedback when a set is logged or a stepper is tapped */
+.set.new{animation:set-in .9s ease-out both}
+@keyframes set-in{0%{transform:scale(.5);background:var(--gold);color:var(--edge);border-color:var(--gold)}35%{transform:scale(1.12);background:var(--gold);color:var(--edge)}100%{transform:scale(1)}}
+.ex-count.bump{animation:count-bump .7s ease-out both}
+@keyframes count-bump{0%{transform:scale(1)}30%{transform:scale(1.5);color:var(--hp)}100%{transform:scale(1)}}
+#log-set.logged{background:var(--hp);color:var(--edge);animation:logged 1.5s ease-out both}
+@keyframes logged{0%{transform:scale(.96)}15%{transform:scale(1.03)}30%,100%{transform:scale(1)}}
+.step input.bump{animation:step-bump .35s ease-out}
+@keyframes step-bump{0%{transform:scale(1)}40%{transform:scale(1.18);color:var(--gold)}100%{transform:scale(1)}}
+.toast.ok{animation:toast-in .25s ease-out}
+@keyframes toast-in{from{transform:translateX(-50%) translateY(16px);opacity:0}to{transform:translateX(-50%) translateY(0);opacity:1}}
+@media (prefers-reduced-motion:reduce){.set.new,.ex-count.bump,#log-set.logged,.step input.bump,.toast.ok{animation:none}}

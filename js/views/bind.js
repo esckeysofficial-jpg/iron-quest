@@ -6,6 +6,7 @@ import {addGym,gymList,gymName,removeGym,renameGym,schedLabel} from "../game/sta
 import {enqueue,save} from "../core/sync.js";
 import {addFood,logSet,logTemplate,savePlan,saveTemplates,session,sessionOrBlank,startSession,upsertTemplate,writeSession} from "../game/log.js";
 import {stopRest} from "./rest-timer.js";
+import {setlineW} from "./train.js";
 import {render,renderSoft} from "./render.js";
 import {applyCheckinPlan,curSV,readSurvey,runCheckin,startCheckin} from "./checkin.js";
 import {finishRegister,readReg,regProfile} from "./register.js";
@@ -72,13 +73,13 @@ function bind(){
   if($("t-today"))$("t-today").onclick=()=>{S.date=today();S.viewPast=false;S.day=null;S.active=null;S.showMenu=true;render()};
   v.querySelectorAll("[data-report]").forEach(b=>b.onclick=()=>openReport(b.dataset.report,false));
   v.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{const f=b.dataset.st,d=+b.dataset.d;syncDraft();const dr=S.draft[S.active];
-    dr[f]=Math.max(0,Math.round(((parseFloat(dr[f])||0)+d)*100)/100);$("in-"+f).value=dr[f];if(f==="w"&&$("plates"))$("plates").innerHTML=`Plates per side: <b>${plates(dr.w)}</b>`});
-  if($("in-w"))$("in-w").oninput=()=>{if($("plates"))$("plates").innerHTML=`Plates per side: <b>${plates(parseFloat($("in-w").value.replace(",","."))||0)}</b>`};
+    dr[f]=Math.max(0,Math.round(((parseFloat(dr[f])||0)+d)*100)/100);const inp=$("in-"+f);inp.value=dr[f];inp.classList.remove("bump");void inp.offsetWidth;inp.classList.add("bump");if(f==="w"&&$("setline-w"))$("setline-w").innerHTML=setlineW(dr.w);if(f==="w"&&$("plates"))$("plates").innerHTML=`Plates per side: <b>${plates(dr.w)}</b>`});
+  if($("in-w"))$("in-w").oninput=()=>{if($("setline-w"))$("setline-w").innerHTML=setlineW(parseFloat($("in-w").value.replace(",","."))||0);if($("plates"))$("plates").innerHTML=`Plates per side: <b>${plates(parseFloat($("in-w").value.replace(",","."))||0)}</b>`};
   v.querySelectorAll("[data-wu]").forEach(b=>b.onclick=()=>{const [w,r]=b.dataset.wu.split(",").map(Number);const keep=S.draft[S.active]&&clone(S.draft[S.active]);logSet(S.active,w,r,null,true);if(keep)S.draft[S.active]=keep;render()});
   if($("log-set"))$("log-set").onclick=()=>{syncDraft();const d=S.draft[S.active];const r=parseInt(d.r,10);if(!(r>0)){toast("ENTER REPS");return}
     const res=logSet(S.active,d.w,r,d.rir,d.wu);if(!d.wu)coachAfterSet(res,true)};
   v.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{const s=clone(session());const e=s.exercises.find(x=>x.key===S.active);if(!e)return;e.sets.splice(+b.dataset.rm,1);writeSession(s);render()});
-  if($("add-ex"))$("add-ex").onclick=()=>{const n=$("new-ex").value.trim();if(!n)return;const s=clone(sessionOrBlank());if(!s.exercises.find(x=>x.key===n))s.exercises.push({key:n,sets:[]});writeSession(s);S.active=n;render()};
+  if($("add-ex"))$("add-ex").onclick=()=>{const n=$("new-ex").value.trim();if(!n){toast("TYPE AN EXERCISE NAME FIRST");$("new-ex").focus();return}const s=clone(sessionOrBlank());if(!s.exercises.find(x=>x.key===n))s.exercises.push({key:n,sets:[]});writeSession(s);S.active=n;toast("✔ ADDED: "+n.toUpperCase());render()};
   if($("s-notes"))$("s-notes").onchange=e=>{const s=clone(sessionOrBlank());s.notes=e.target.value;writeSession(s)};
   if($("finish"))$("finish").onclick=()=>{const s=clone(session());s.finished=true;s.ended=new Date().toISOString();writeSession(s);try{autoTargets(s)}catch(_){}stopRest();openReport(sid(s.date,s.day),true)};
   v.querySelectorAll("[data-cancel]").forEach(b=>b.onclick=()=>{S.cancelAsk=true;render();window.scrollTo(0,0)});
