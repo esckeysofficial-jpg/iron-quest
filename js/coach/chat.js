@@ -45,7 +45,7 @@ ${(()=>{const b=(S.briefings||{})[isoShift(today(),-1)];return b&&b.text?"LAST N
   try{const r=await fn([{role:"user",content:rules},{role:"user",content:`STATE:
 ${stateText()}
 FULL PLAN:
-${dayList().map(d=>`${d}: `+planList(d).map(p=>`${p.key} ${p.sets||"?"} sets, target ${p.target||"-"}`).join("; ")+((S.plan.dayNotes||{})[d]?` (note: ${S.plan.dayNotes[d]})`:"")).join("\n")}
+${dayList().map(d=>`${d}: `+planList(d).map(p=>`${p.key} ${p.sets||"?"} sets, target ${p.target||"-"}${p.gymTargets&&Object.keys(p.gymTargets).length?" [this target is for the main gym; other gyms: "+Object.entries(p.gymTargets).map(([g,t])=>g+" = "+t).join(" | ")+"]":""}`).join("; ")+((S.plan.dayNotes||{})[d]?` (note: ${S.plan.dayNotes[d]})`:"")).join("\n")}
 
 ${extra.note?extra.note+"\n\n":""}MESSAGE: ${text||"(photo of food)"}`}],{cache:false,modelTier:extra.tier||"default",tools:tools.slice(0,AI.tools||tools.length),...(photo&&AI.images?{images:[photo]}:{}),onText:({text})=>{bubble.t=text;if(extra.hook)extra.hook(text,false);const el=$("live");if(el)el.innerHTML=md(text)}});bubble.t=r.text;if(extra.hook)extra.hook(r.text,true)}
   catch(e){bubble.t=(e&&e.text)||"Couldn't answer right now. Try again, or send it in your Claude chat.";if(extra.hook)extra.hook(bubble.t,false)}
