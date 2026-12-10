@@ -4,6 +4,7 @@ import {clone,dateObj,esc,fmtDate,isoDate,sid,today,wtxt} from "../core/util.js"
 import {lastTrained,muscleOf} from "./plan.js";
 import {savePlan,todaysSessions,writeSession} from "./log.js";
 import {logPlanChange} from "./targets.js";
+import {workWeightMatch} from "./target-parse.js";
 
 /* ---------- metrics ---------- */
 function work(sets){return (sets||[]).filter(s=>!s.wu)}
@@ -51,9 +52,9 @@ function setT(p,k,g,val){if(!isMachine(k)||g===mainGym()){p.target=val;return}p.
 function gymAdj(raw,k,g){try{const mine=history(k,g);if(!mine.length)return raw;const lastHere=mine[mine.length-1].date;let best=1,from="";
   for(const og of gymList()){if(og===g)continue;const h=history(k,og);const after=h.filter(r=>r.date>lastHere);if(!after.length)continue;const before=h.filter(r=>r.date<=lastHere);const ref=before.length?before[before.length-1]:after[0];
     const m0=metric(ref.sets),m1=metric(after[after.length-1].sets);if(!m0||!m1||m0.kind!=="e1rm"||m1.kind!=="e1rm"||!(m0.v>0))continue;const r=m1.v/m0.v;if(r>best){best=r;from=og}}
-  if(best<1.025)return raw;const m=String(raw).match(/(\d+(?:[.,]\d+)?)\s*kg/i);if(!m)return raw;const w0=+m[1].replace(",",".");const w1=Math.round(w0*best/2.5)*2.5;if(!(w1>w0))return raw;
-  return String(raw).replace(m[0],wtxt(w1)+" kg")+` (adjusted from ${wtxt(w0)} kg: about ${Math.round((best-1)*100)}% stronger on it at ${from} since you were here on ${fmtDate(lastHere)})`}catch(_){return raw}}
-function bumpT(t,inc){return String(t).replace(/(\d+(?:[.,]\d+)?)(\s*kg)/i,(m,n,u)=>wtxt(Math.round((+String(n).replace(",",".")+inc)*100)/100)+u)}
+  if(best<1.025)return raw;const m=workWeightMatch(raw);if(!m)return raw;const w0=m.w;const w1=Math.round(w0*best/2.5)*2.5;if(!(w1>w0))return raw;
+  return String(raw).slice(0,m.index)+wtxt(w1)+" kg"+String(raw).slice(m.index+m.length)+` (adjusted from ${wtxt(w0)} kg: about ${Math.round((best-1)*100)}% stronger on it at ${from} since you were here on ${fmtDate(lastHere)})`}catch(_){return raw}}
+function bumpT(t,inc){t=String(t);const m=workWeightMatch(t);return m?t.slice(0,m.index)+wtxt(Math.round((m.w+inc)*100)/100)+" kg"+t.slice(m.index+m.length):t}
 function history(key,gym){const g=gym||(isMachine(key)?curGym():null);const rows=[];for(const w of Object.values(S.workouts)){if(g&&(w.gym||mainGym())!==g)continue;const ex=(w.exercises||[]).find(e=>e.key===key);if(ex&&ex.sets&&ex.sets.length)rows.push({date:w.date,day:w.day,sets:ex.sets,note:ex.note})}
   rows.sort((a,b)=>a.date<b.date?-1:1);return rows}
 function allKeys(){const m={};for(const w of Object.values(S.workouts))for(const e of (w.exercises||[]))if(e.sets&&e.sets.length){if(!m[e.key]||m[e.key]<w.date)m[e.key]=w.date}return m}

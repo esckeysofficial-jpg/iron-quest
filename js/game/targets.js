@@ -4,6 +4,7 @@ import {dateObj,esc,fmtDate,today,wtxt} from "../core/util.js";
 import {dayList,muscleOf,planList,sessEx} from "./plan.js";
 import {badgeFor,bestMetric,cmp,gymList,gymT,history,isMachine,lastBefore,mainGym,metric,setT,setsTxt,work} from "./stats.js";
 import {savePlan} from "./log.js";
+import {parseTarget,targetAt,workWeightMatch} from "./target-parse.js";
 import {persistChat,pushMsg} from "../coach/chat.js";
 
 function stallInfo(k){const h=history(k).map(r=>metric(r.sets)).filter(Boolean);let best=-1,since=0;for(const m of h){if(m.v>best+0.05){best=m.v;since=0}else since++}return {n:h.length,since}}
@@ -17,7 +18,7 @@ function fillTarget(t,sets){if(!t||!FIND_RE.test(t))return t;const ws=work(sets|
   const top=Math.max(...ws.map(x=>+x.w));const reps=ws.filter(x=>+x.w===top).map(x=>x.r).join("/");
   return t.replace(FIND_RE,"").replace(/^[,\s]+/,"").replace(/\s{2,}/g," ").trim()+` · ${wtxt(top)} kg (last ${reps})`}
 const NUM="(\\d+(?:[.,]\\d+)?)";const num=x=>+String(x).replace(",",".");
-function progCheck(t,sets){t=String(t||"");const tt=t.replace(/\([^)]*\)/g," ");const mW=tt.match(new RegExp(NUM+"\\s*kg","i"));if(!mW)return null;const W=num(mW[1]);
+function progCheck(t,sets){t=String(t||"");const tt=t.replace(/\([^)]*\)/g," ");const mW=workWeightMatch(tt);if(!mW)return null;const W=mW.w;
   let goal=null,allN=null,allR=null,m;
   if((m=tt.match(/add\s+(\d+(?:[.,]\d+)?)\s*kg\s+(?:once|when)\s+all\s+(\d+)\s*(?:sets\s*)?hit\s+(\d+)/i))){allN=+m[2];allR=+m[3];var inc=num(m[1])}
   else if((m=tt.match(/all\s+(\d+)\s*(?:sets\s*)?hit\s+(\d+)/i))){allN=+m[1];allR=+m[2]}
@@ -52,9 +53,9 @@ function autoTargets(s){if(!S.plan||!s)return;let ch=false;const L=planList(s.da
   finally{S._gymFor=null}if(ch)savePlan()}
 function planEntry(k){const _pe=_planEntry(k);if(_pe)return _pe;const se=sessEx(k);return se&&se.target?{key:k,target:se.target,sets:se.planned||3,muscle:muscleOf(k)}:_pe}
 function _planEntry(k){for(const d of [S.day,...dayList()]){const p=planList(d).find(x=>x.key===k);if(p)return p}return null}
-function targetSet(k){const p=planEntry(k);const m=p&&p.target&&String(p.target).match(/(\d+(?:[.,]\d+)?)\s*kg[^0-9]{0,9}?(\d+)/i);return m?{w:+m[1].replace(",","."),r:+m[2]}:null}
+function targetSet(k,n){const p=planEntry(k);if(!p)return null;const tt=gymT(p,k);if(!tt)return null;const t=targetAt(parseTarget(effTarget(tt,lastBefore(k,S.date))),n);return t&&t.r!=null?t:null}
 function lastAt(last,w){return last?work(last.sets).filter(s=>Math.abs((+s.w||0)-(+w||0))<0.01):[]}
-function defaults(e,last){const t=targetSet(e.key);if(t&&!work(e.sets).length)return {w:t.w,r:t.r,rir:"",wu:false};
+function defaults(e,last){const t=targetSet(e.key,work(e.sets).length);if(t&&!work(e.sets).length)return {w:t.w,r:t.r,rir:"",wu:false};
   return defaults0(e,last)}
 function defaults0(e,last){const lw=last?work(last.sets):[];const n=work(e.sets).length;const src=e.sets.length?e.sets[e.sets.length-1]:lw[0];
   return {w:src?src.w:0,r:lw[n]?lw[n].r:(src?src.r:10),rir:"",wu:false}}
