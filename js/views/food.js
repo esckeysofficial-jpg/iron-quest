@@ -9,7 +9,7 @@ import {renderSoft} from "./render.js";
 function viewFood(){
   const m=S.meals[S.foodDate]||{date:S.foodDate,items:[]};const p=S.plan||{};const cp=countPlant();
   const kT=p.kcal||2250,pMin=p.proteinMin||150,pMax=p.proteinMax||170;const t=foodTotals(m);
-  return `<div class="row between"><h2>RATIONS</h2><input type="date" id="f-date" value="${S.foodDate}" aria-label="Food date"></div>
+  return `<div class="row between"><h2>RATIONS</h2><input type="date" id="f-date" value="${S.foodDate}" max="${today()}" aria-label="Food date"></div>
   <div class="pnl"><div class="stats">
     <div class="stat"><span class="label">Calories</span><div class="v">${Math.round(t.kcal)} <small>/ ${kT}</small></div><div class="meter ${t.kcal>kT*1.1?"boss":"gold"}"><i style="width:${Math.min(100,t.kcal/kT*100)}%"></i></div><span class="small muted">${t.kcal<=kT?Math.round(kT-t.kcal)+" left":Math.round(t.kcal-kT)+" over"}</span></div>
     <div class="stat"><span class="label">Protein g</span><div class="v">${Math.round(t.prot)} <small>/ ${pMin}–${pMax}</small></div><div class="meter hp"><i style="width:${Math.min(100,t.prot/pMin*100)}%"></i></div><span class="small muted">${t.prot>=pMin?"Target hit +30 XP":Math.round(pMin-t.prot)+" g to go"}${t.plant?` · plant ${Math.round(t.plant)} g not counted`:""}</span></div>

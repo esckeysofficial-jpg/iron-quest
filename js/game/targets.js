@@ -28,6 +28,7 @@ function progCheck(t,sets){t=String(t||"");const tt=t.replace(/\([^)]*\)/g," ");
   else return null;
   let W2=null;if((m=tt.match(new RegExp("then\\s+(?:test\\s+)?"+NUM+"\\s*kg","i"))))W2=num(m[1]);
   else if((m=tt.match(new RegExp("then\\s*\\+\\s*"+NUM+"\\s*kg","i"))))W2=W+num(m[1]);else if(typeof inc==="number")W2=W+inc;
+  else if((m=tt.match(new RegExp("(?:^|[\\s,.;:])\\+\\s*"+NUM+"\\s*kg","i"))))W2=W+num(m[1]);
   if(W2!=null&&!(W2>W))W2=null;
   const ws=work(sets||[]).filter(x=>num(x.w)===W);if(!ws.length)return {W,W2,met:false};
   let met;if(goal)met=ws.length>=goal.length&&goal.every((g,i)=>+ws[i].r>=g);else{const n=allN||ws.length;met=ws.length>=n&&ws.slice(0,n).every(x=>+x.r>=allR)}
@@ -53,7 +54,8 @@ function autoTargets(s){if(!S.plan||!s)return;let ch=false;const L=planList(s.da
   finally{S._gymFor=null}if(ch)savePlan()}
 function planEntry(k){const _pe=_planEntry(k);if(_pe)return _pe;const se=sessEx(k);return se&&se.target?{key:k,target:se.target,sets:se.planned||3,muscle:muscleOf(k)}:_pe}
 function _planEntry(k){for(const d of [S.day,...dayList()]){const p=planList(d).find(x=>x.key===k);if(p)return p}return null}
-function targetSet(k,n){const p=planEntry(k);if(!p)return null;const tt=gymT(p,k);if(!tt)return null;const t=targetAt(parseTarget(effTarget(tt,lastBefore(k,S.date))),n);return t&&t.r!=null?t:null}
+function targetSet(k,n){const p=planEntry(k);if(!p)return null;const tt=gymT(p,k);if(!tt)return null;const t=targetAt(parseTarget(effTarget(tt,lastBefore(k,S.date)),{bw:isBodyweight(k)}),n);return t&&t.r!=null?t:null}
+function isBodyweight(k){return /bodyweight|pull-?ups?\b|chin-?ups?\b|\bdips?\b|push-?ups?\b/i.test(String(k||""))}
 function lastAt(last,w){return last?work(last.sets).filter(s=>Math.abs((+s.w||0)-(+w||0))<0.01):[]}
 function defaults(e,last){const t=targetSet(e.key,work(e.sets).length);if(t&&!work(e.sets).length)return {w:t.w,r:t.r,rir:"",wu:false};
   return defaults0(e,last)}

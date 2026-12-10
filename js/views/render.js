@@ -16,7 +16,9 @@ import {coachChrome,renderReport} from "../coach/chat.js";
 
 function render(){
   const prev=S.game;S.game=computeGame();
-  if(prev&&S.game.lvl>prev.lvl&&S.profile)setTimeout(()=>toast(`LEVEL UP! LV ${S.game.lvl}`,true),50);
+  /* only a level gained while using the app gets a toast, not the jump from 1 to the real level while the save file loads */
+  const ready=["workouts","meals","body","plan"].every(k=>S.got[k]);const wasReady=S.lvlReady;S.lvlReady=ready;
+  if(wasReady&&prev&&S.game.lvl>prev.lvl&&S.profile)setTimeout(()=>toast(`LEVEL UP! LV ${S.game.lvl}`,true),50);
   const onboarding=S.profile===null||S.editing||!!S.checkin;
   $("nav").hidden=!S.uid||S.profile===undefined||onboarding;
   document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.tab===S.tab?"page":"false"));

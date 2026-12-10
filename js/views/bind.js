@@ -16,6 +16,7 @@ import {chosenAttrs} from "./hero.js";
 import {bindShop} from "./shop.js";
 import {autoTargets} from "../game/targets.js";
 import {quick,saveSupps} from "./food.js";
+import {bodyProblem,foodProblem,num,setProblem} from "../game/validate.js";
 import {coachAfterSet,coachStart,openReport,persistChat,pushMsg} from "../coach/chat.js";
 
 /* ---------- page events ---------- */
@@ -62,26 +63,30 @@ function bind(){
     const next=b.checked?cur.concat(id):cur.filter(x=>x!==id);S.profile={...S.profile,attrs:next};save("profile",S.profile)});
   if($("edit-profile"))$("edit-profile").onclick=()=>{S.editing=true;S.reg=null;window.scrollTo(0,0);render()};
   v.querySelectorAll("[data-start]").forEach(b=>b.onclick=()=>{const d=b.dataset.start;const past=S.viewPast&&S.date!==today();startSession(d,true);if(!past)coachStart(d)});
-  v.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{S.active=S.active===b.dataset.act?null:b.dataset.act;render()});
+  v.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{syncDraft();S.active=S.active===b.dataset.act?null:b.dataset.act;render()});
   if($("gym-mgr"))$("gym-mgr").ontoggle=e=>{S.gymMgrOpen=e.target.open};
   const gymDone=err=>{if(err){toast(err.toUpperCase());return}S.gymMgrOpen=true;render()};
   v.querySelectorAll("[data-gym-rename]").forEach(b=>b.onclick=()=>{const i=+b.dataset.gymRename;const g=gymList()[i];const inp=v.querySelector(`[data-gym-name="${i}"]`);if(g&&inp){const err=renameGym(g,inp.value);gymDone(err);if(!err&&gymName(inp.value)!==g)toast("GYM RENAMED")}});
   v.querySelectorAll("[data-gym-name]").forEach(inp=>inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();const b=v.querySelector(`[data-gym-rename="${inp.dataset.gymName}"]`);if(b)b.click()}});
   v.querySelectorAll("[data-gym-remove]").forEach(b=>b.onclick=()=>{const g=gymList()[+b.dataset.gymRemove];if(!g)return;const err=removeGym(g);gymDone(err);if(!err)toast("GYM REMOVED: "+g.toUpperCase())});
   if($("gym-add")){const add=()=>{const v0=$("gym-new").value;const err=addGym(v0);gymDone(err);if(!err)toast("GYM ADDED: "+gymName(v0).toUpperCase())};$("gym-add").onclick=add;$("gym-new").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();add()}}}
-  if($("t-date"))$("t-date").onchange=e=>{S.date=e.target.value||today();S.day=null;S.active=null;S.showMenu=false;S.viewPast=S.date!==today();render()};
+  if($("t-date"))$("t-date").onchange=e=>{S.date=notFuture(e.target.value);S.day=null;S.active=null;S.showMenu=false;S.viewPast=S.date!==today();render()};
   if($("t-today"))$("t-today").onclick=()=>{S.date=today();S.viewPast=false;S.day=null;S.active=null;S.showMenu=true;render()};
   v.querySelectorAll("[data-report]").forEach(b=>b.onclick=()=>openReport(b.dataset.report,false));
   v.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{const f=b.dataset.st,d=+b.dataset.d;syncDraft();const dr=S.draft[S.active];
     dr[f]=Math.max(0,Math.round(((parseFloat(dr[f])||0)+d)*100)/100);const inp=$("in-"+f);inp.value=dr[f];inp.classList.remove("bump");void inp.offsetWidth;inp.classList.add("bump");if(f==="w"&&$("setline-w"))$("setline-w").innerHTML=setlineW(dr.w);if(f==="w"&&$("plates"))$("plates").innerHTML=`Plates per side: <b>${plates(dr.w)}</b>`});
   if($("in-w"))$("in-w").oninput=()=>{if($("setline-w"))$("setline-w").innerHTML=setlineW(parseFloat($("in-w").value.replace(",","."))||0);if($("plates"))$("plates").innerHTML=`Plates per side: <b>${plates(parseFloat($("in-w").value.replace(",","."))||0)}</b>`};
   v.querySelectorAll("[data-wu]").forEach(b=>b.onclick=()=>{const [w,r]=b.dataset.wu.split(",").map(Number);const keep=S.draft[S.active]&&clone(S.draft[S.active]);logSet(S.active,w,r,null,true);if(keep)S.draft[S.active]=keep;render()});
-  if($("log-set"))$("log-set").onclick=()=>{syncDraft();const d=S.draft[S.active];const r=parseInt(d.r,10);if(!(r>0)){toast("ENTER REPS");return}
+  if($("log-set"))$("log-set").onclick=()=>{const bad=setProblem($("in-w")?$("in-w").value:"",$("in-r")?$("in-r").value:"");if(bad){toast(bad.toUpperCase());return}
+    syncDraft();const d=S.draft[S.active];const r=parseInt(d.r,10);if(!(r>0)){toast("ENTER REPS");return}
     const res=logSet(S.active,d.w,r,d.rir,d.wu);if(!d.wu)coachAfterSet(res,true)};
   v.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{const s=clone(session());const e=s.exercises.find(x=>x.key===S.active);if(!e)return;e.sets.splice(+b.dataset.rm,1);writeSession(s);render()});
-  if($("add-ex"))$("add-ex").onclick=()=>{const n=$("new-ex").value.trim();if(!n){toast("TYPE AN EXERCISE NAME FIRST");$("new-ex").focus();return}const s=clone(sessionOrBlank());if(!s.exercises.find(x=>x.key===n))s.exercises.push({key:n,sets:[]});writeSession(s);S.active=n;toast("✔ ADDED: "+n.toUpperCase());render()};
+  if($("add-ex"))$("add-ex").onclick=()=>{const n=$("new-ex").value.trim();if(!n){toast("TYPE AN EXERCISE NAME FIRST");$("new-ex").focus();return}const s=clone(sessionOrBlank());const have=s.exercises.find(x=>x.key.toLowerCase()===n.toLowerCase());if(have){S.active=have.key;$("new-ex").value="";toast("ALREADY IN THIS WORKOUT: "+have.key.toUpperCase());render();return}
+    s.exercises.push({key:n,sets:[]});writeSession(s);S.active=n;toast("✔ ADDED: "+n.toUpperCase());render()};
   if($("s-notes"))$("s-notes").onchange=e=>{const s=clone(sessionOrBlank());s.notes=e.target.value;writeSession(s)};
-  if($("finish"))$("finish").onclick=()=>{const s=clone(session());s.finished=true;s.ended=new Date().toISOString();writeSession(s);try{autoTargets(s)}catch(_){}stopRest();openReport(sid(s.date,s.day),true)};
+  if($("finish"))$("finish").onclick=()=>{const s=clone(session());
+    if(!s.exercises.some(e=>(e.sets||[]).length)){const id=sid(s.date,s.day);delete S.workouts[id];if(S.db)enqueue(()=>S.db.doc(P("log/workouts/"+id)).delete());S.day=null;S.active=null;S.showMenu=true;stopRest();toast("NOTHING LOGGED · WORKOUT REMOVED");render();return}
+    s.finished=true;s.ended=new Date().toISOString();writeSession(s);try{autoTargets(s)}catch(_){}stopRest();openReport(sid(s.date,s.day),true)};
   v.querySelectorAll("[data-cancel]").forEach(b=>b.onclick=()=>{S.cancelAsk=true;render();window.scrollTo(0,0)});
   if($("cancel-no"))$("cancel-no").onclick=()=>{S.cancelAsk=false;render()};
   if($("cancel-yes"))$("cancel-yes").onclick=()=>{const s=session();if(!s)return;const id=sid(s.date,s.day);delete S.workouts[id];
@@ -101,17 +106,19 @@ function bind(){
   v.querySelectorAll("[data-tpladd]").forEach(b=>b.onclick=()=>{const t=S.templates.find(x=>x.id===b.dataset.tpladd);if(!t)return;const tt=logTemplate(t,S.foodDate);toast(`${t.name.toUpperCase()} ADDED · ${Math.round(tt.kcal)} KCAL TODAY`)});
   v.querySelectorAll("[data-tpldel]").forEach(b=>b.onclick=()=>{const id=b.dataset.tpldel;if(S.tplDel!==id){S.tplDel=id;render();setTimeout(()=>{if(S.tplDel===id){S.tplDel=null;renderSoft()}},4000);return}
     S.templates=S.templates.filter(x=>x.id!==id);S.tplDel=null;saveTemplates();toast("MEAL DELETED");render()});
-  if($("f-date"))$("f-date").onchange=e=>{S.foodDate=e.target.value||today();render()};
+  if($("f-date"))$("f-date").onchange=e=>{S.foodDate=notFuture(e.target.value);render()};
   v.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{const q=quick()[+b.dataset.q];$("fd-name").value=q.name;$("fd-kcal").value=q.kcal;$("fd-prot").value=q.protein;$("fd-plant").checked=!!q.plant});
   if($("add-food"))$("add-food").onclick=()=>{const name=$("fd-name").value.trim();if(!name){toast("ENTER A FOOD NAME");return}
-    const it={name,kcal:+$("fd-kcal").value||0,protein:+$("fd-prot").value||0};const sfv=parseFloat(String($("fd-sf").value).replace(",","."));if(sfv>=0)it.sf=sfv;if($("fd-plant").checked)it.plant=true;if($("fd-est").checked)it.est=true;addFood(S.foodDate,it);toast("RATION ADDED")};
+    const bad=foodProblem($("fd-kcal").value,$("fd-prot").value,$("fd-sf").value);if(bad){toast(bad.toUpperCase());return}
+    const it={name,kcal:num($("fd-kcal").value)||0,protein:num($("fd-prot").value)||0};const sfv=num($("fd-sf").value);if(sfv!=null)it.sf=sfv;if($("fd-plant").checked)it.plant=true;if($("fd-est").checked)it.est=true;addFood(S.foodDate,it);toast("RATION ADDED")};
   v.querySelectorAll("[data-rmf]").forEach(b=>b.onclick=()=>{const m=clone(S.meals[S.foodDate]);m.items.splice(+b.dataset.rmf,1);S.meals[S.foodDate]=m;save("log/meals/"+S.foodDate,m);render()});
-  if($("add-body"))$("add-body").onclick=()=>{const date=$("b-date").value||today();const w=parseFloat(String($("b-w").value).replace(",",".")),wa=parseFloat(String($("b-waist").value).replace(",","."));
-    if(!(w>0)&&!(wa>0)){toast("ENTER WEIGHT OR WAIST");return}const r=clone(S.body[date]||{date});if(w>0)r.weight=w;if(wa>0)r.waist=wa;S.body[date]=r;save("log/body/"+date,r);toast("WEIGH-IN +10 XP");render()};
+  if($("add-body"))$("add-body").onclick=()=>{const date=notFuture($("b-date").value);const bad=bodyProblem($("b-w").value,$("b-waist").value);if(bad){toast(bad.toUpperCase());return}const w=num($("b-w").value),wa=num($("b-waist").value);const r=clone(S.body[date]||{date});if(w>0)r.weight=w;if(wa>0)r.waist=wa;S.body[date]=r;save("log/body/"+date,r);toast("WEIGH-IN +10 XP");render()};
 }
+/* a date from a picker: empty or in the future means today */
+function notFuture(v){const t=today();return v&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&v<=t?v:t}
 function syncDraft(){const d=S.draft[S.active];if(!d)return;
   if($("in-w"))d.w=parseFloat(String($("in-w").value).replace(",","."))||0;if($("in-r"))d.r=$("in-r").value;if($("in-rir"))d.rir=$("in-rir").value;if($("in-wu"))d.wu=$("in-wu").checked}
-function go(t){S.tab=t;try{localStorage.setItem("iq_tab",t)}catch(e){}window.scrollTo(0,0);render()}
+function go(t){S.tab=t;S.cancelAsk=false;try{localStorage.setItem("iq_tab",t)}catch(e){}window.scrollTo(0,0);render()}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>go(b.dataset.tab));
 setInterval(()=>{const el=$("elapsed");const s=session();if(el&&s&&s.started)el.textContent=`⏱ ${Math.max(0,Math.round((Date.now()-new Date(s.started))/60000))} min`},30000);
 

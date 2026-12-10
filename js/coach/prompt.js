@@ -12,6 +12,7 @@ import {surveyText} from "../views/checkin.js";
 import {bossGoalText,bossState,finalGoalText} from "../game/bosses.js";
 import {blockWeeks,effTarget,logPlanChange,stallInfo} from "../game/targets.js";
 import {saveSupps} from "../views/food.js";
+import {setProblem} from "../game/validate.js";
 
 /* =================== AI COACH =================== */
 function rules(){
@@ -99,7 +100,7 @@ function stateText(){
 
 function getTools(){const DAYS=dayList();return [
  {name:"log_set",description:"Log one set in the current session. Returns that exercise's sets so far.",inputSchema:{type:"object",properties:{exercise:{type:"string",description:"Exact name from STATE"},weight:{type:"number",description:"kg; 0 = bodyweight"},reps:{type:"integer"},rir:{type:"integer"},warmup:{type:"boolean"}},required:["exercise","weight","reps"]},
-  execute(i){if(!session())throw new Error("No session started. Call start_session first.");const k=matchEx(i.exercise)||String(i.exercise);const r=logSet(k,Number(i.weight)||0,parseInt(i.reps,10),i.rir,!!i.warmup);return `Logged. ${k}: ${setsTxt(r.sets)}${r.pr?" (NEW PR)":""}`}},
+  execute(i){if(!session())throw new Error("No session started. Call start_session first.");{const bad=setProblem(i.weight,i.reps);if(bad)throw new Error(bad)}const k=matchEx(i.exercise)||String(i.exercise);const r=logSet(k,Number(i.weight)||0,parseInt(i.reps,10),i.rir,!!i.warmup);return `Logged. ${k}: ${setsTxt(r.sets)}${r.pr?" (NEW PR)":""}`}},
  {name:"set_active",description:"Make an exercise active (opens its card). Use when moving to the next exercise.",inputSchema:{type:"object",properties:{exercise:{type:"string"}},required:["exercise"]},
   execute(i){const k=matchEx(i.exercise);if(!k)throw new Error("No such exercise in this session");S.active=k;renderSoft();return "Active: "+k}},
  {name:"start_session",description:"Start or reopen today's workout for a training day at a gym. Loads all planned exercises with that gym's targets.",inputSchema:{type:"object",properties:{day:{type:"string",enum:DAYS},gym:{type:"string",enum:gymList()}},required:["day"]},

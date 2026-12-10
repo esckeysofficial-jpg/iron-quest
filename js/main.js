@@ -19,7 +19,7 @@ import "./views/food.js";
 import "./views/bind.js";
 import "./coach/prompt.js";
 import {$,AI,S} from "./core/state.js";
-import {P,clone,today} from "./core/util.js";
+import {P,clone,sid,today} from "./core/util.js";
 import {render,renderSoft} from "./views/render.js";
 import {queueCatchUp} from "./game/targets.js";
 import {applyCoachMode,coachChrome,renderMsgs} from "./coach/chat.js";
@@ -43,8 +43,8 @@ async function boot(){
   let first=null;for(let i=0;i<3&&!first;i++){try{first=await db.doc(P("profile")).get()}catch(e){await new Promise(r=>setTimeout(r,800))}}
   if(first){S.profile=first.exists?clone(first.data()):null;applyCoachMode();render()}
   db.doc(P("profile")).onSnapshot(d=>{if(!d.exists&&(d.metadata&&d.metadata.fromCache))return;if(!d.exists&&S.profile&&!first)return;S.profile=d.exists?clone(d.data()):null;applyCoachMode();renderSoft();renderMsgs()},()=>{});
-  db.doc(P("plan")).onSnapshot(d=>{if(d.exists)S.plan=clone(d.data());queueCatchUp();renderSoft()},()=>{});
-  const coll=name=>db.collection(P("log/"+name)).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=clone(d.data()));S[name]=o;if(name==="workouts")queueCatchUp();if(name==="briefings")try{renderMsgs()}catch(_){};renderSoft()},()=>{});
+  db.doc(P("plan")).onSnapshot(d=>{if(d.exists)S.plan=clone(d.data());S.got.plan=true;queueCatchUp();renderSoft()},()=>{});
+  const coll=name=>db.collection(P("log/"+name)).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=clone(d.data()));S[name]=o;S.got[name]=true;if(name==="workouts")queueCatchUp();if(name==="briefings")try{renderMsgs()}catch(_){};renderSoft()},()=>{});
   coll("workouts");coll("meals");coll("body");coll("briefings");
   db.doc(P("memory")).onSnapshot(d=>{S.memory=d.exists?String(d.data().text||""):"";},()=>{});
   db.doc(P("shop")).onSnapshot(d=>{S.shop=d.exists?clone(d.data()):null;renderSoft()},()=>{});
@@ -53,7 +53,13 @@ async function boot(){
   db.doc(P("log/chats/"+today())).onSnapshot(d=>{if(AI.busy)return;const m=d.exists?(d.data().msgs||[]):[];if(m.length>=S.chat.filter(x=>!x.live&&!x.local).length){S.chat=m.map(x=>({r:x.r,t:x.t}));renderMsgs()}},()=>{});
 }
 /* keep my place when the app updates itself in the background */
-const HOT_KEYS=["tab","date","day","active","draft","foodDate","progKey","showMenu","attrEdit","shopSlot","shopPick"];
+const HOT_KEYS=["tab","date","day","active","draft","draftSid","today0","foodDate","progKey","showMenu","attrEdit","shopSlot","shopPick"];
 try{window.claude?.hot?.snapshot?.(()=>{const o={};for(const k of HOT_KEYS)o[k]=S[k];return {S:o,report:S.report?{id:S.report.id}:null}})}catch(e){}
-function start(data){try{if(data&&data.S)for(const k of HOT_KEYS)if(k in data.S)S[k]=data.S[k];if(data&&data.report)S.report={id:data.report.id,ai:null,running:false}}catch(e){}boot()}
+/* the app left open overnight (or restored by a code update) moves to the new day, unless a workout from the old day is still open or an older date was picked on purpose */
+function rollDay(){const t=today(),old=S.today0||t;S.today0=t;if(old===t)return false;let ch=false;
+  const open=S.day&&S.workouts[sid(S.date,S.day)]&&!S.workouts[sid(S.date,S.day)].finished;
+  if(S.date===old&&!open){S.date=t;S.day=null;S.active=null;S.viewPast=false;ch=true}
+  if(S.foodDate===old){S.foodDate=t;ch=true}return ch}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&rollDay())render()});setInterval(()=>{if(rollDay())render()},60000);
+function start(data){try{if(data&&data.S)for(const k of HOT_KEYS)if(k in data.S)S[k]=data.S[k];if(data&&data.report)S.report={id:data.report.id,ai:null,running:false}}catch(e){}rollDay();boot()}
 if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});

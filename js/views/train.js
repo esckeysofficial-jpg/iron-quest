@@ -26,6 +26,8 @@ function viewTrain(){
       ${((S.plan&&S.plan.changes)||[]).length?`<div class="pnl flat"><h2>PLAN UPDATES</h2><div class="feed">${S.plan.changes.slice(0,4).map(c=>`<div><span>${esc(c.text)}</span><span class="muted">${fmtDate(c.date)}</span></div>`).join("")}</div><span class="small muted">Block week ${blockWeeks()+1}. Your coach changes exercises when the numbers say so.</span></div>`:""}
       ${S.date===today()?`<details class="small"><summary class="muted" style="cursor:pointer">Forgot to log a workout? Add it to an earlier date</summary><div class="row" style="margin-top:8px"><input type="date" id="t-date" value="${S.date}" max="${today()}" aria-label="Workout date"></div></details>`
         :`<div class="row between"><span class="small muted">Logging for <b style="color:var(--gold)">${fmtDate(S.date)}</b></span><div class="row"><button class="btn small alt" id="t-today">BACK TO TODAY</button><input type="date" id="t-date" value="${S.date}" max="${today()}" aria-label="Workout date"></div></div>`}`}
+  /* typed-but-unlogged weights belong to one workout: a different workout starts from its own defaults */
+  {const id=sid(s.date,s.day);if(S.draftSid!==id){S.draft={};S.draftSid=id}}
   const keys=sessionKeys();const plan=planList();
   if(!S.active||!keys.includes(S.active)){S.active=keys.find(k=>{const e=s.exercises.find(x=>x.key===k);const p=plan.find(x=>x.key===k);return !e||work(e.sets).length<(p&&p.sets||3)})||keys[0]||null}
   const mins=s.started&&!s.finished?Math.max(0,Math.round((Date.now()-new Date(s.started))/60000)):null;

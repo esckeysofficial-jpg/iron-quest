@@ -54,7 +54,7 @@
 .set small{color:var(--muted);font-weight:400}
 .set button{border:0;background:none;color:var(--muted);font-size:18px;padding:0 6px}
 .logger{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.stepper{display:flex;flex-direction:column;gap:6px;min-width:0}
+.stepper{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;min-width:0}
 .step{display:grid;grid-template-columns:44px 1fr 44px;border:3px solid var(--edge)}
 .step button{border:0;background:var(--panel2);font-size:24px;font-weight:700}
 .step input{border:0;text-align:center;font-size:26px;font-weight:800;padding:6px 0;width:100%}

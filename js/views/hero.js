@@ -28,7 +28,7 @@ function viewHero(){
   h+=buildPanel(g.build);
   h+=bossPanel(squat);
   h+=`<div class="pnl"><h2>WEIGH-IN</h2><p class="small muted">Morning, after the toilet, before food. +10 XP.</p>
-    <div class="form"><input class="full" type="date" id="b-date" value="${today()}" aria-label="Date"><input id="b-w" inputmode="decimal" placeholder="Weight kg" aria-label="Weight kg"><input id="b-waist" inputmode="decimal" placeholder="Waist cm (navel)" aria-label="Waist cm"><button class="btn full" id="add-body">SAVE WEIGH-IN</button></div>
+    <div class="form"><input class="full" type="date" id="b-date" value="${today()}" max="${today()}" aria-label="Date"><input id="b-w" inputmode="decimal" placeholder="Weight kg" aria-label="Weight kg"><input id="b-waist" inputmode="decimal" placeholder="Waist cm (navel)" aria-label="Waist cm"><button class="btn full" id="add-body">SAVE WEIGH-IN</button></div>
     ${bodyTable()}</div>`;
   h+=`<div class="pnl flat"><h2>BATTLE LOG</h2><div class="feed">${g.feed.length?g.feed.map(f=>`<div><span><span class="muted">${fmtDate(f.d)}</span> ${esc(f.t)}</span><span class="xpt">+${f.x}</span></div>`).join(""):`<span class="empty">Log your first set to earn XP.</span>`}</div></div>
   <div class="pnl flat"><h2>YOUR DATA</h2><p class="small muted">Everything is stored in your Claude account: ${Object.keys(S.workouts).length} workouts, ${Object.keys(S.meals).length} food days, ${Object.keys(S.body).length} weigh-ins. Download a copy any time.</p><button class="btn alt" id="backup">⬇ DOWNLOAD BACKUP</button>

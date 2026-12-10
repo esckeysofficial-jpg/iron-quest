@@ -9,6 +9,7 @@ import {render} from "../views/render.js";
 import {flushChanges,planEntry,reportRows,stallInfo} from "../game/targets.js";
 import {go} from "../views/bind.js";
 import {getTools,rules,stateText} from "./prompt.js";
+import {setProblem} from "../game/validate.js";
 
 /* --- chat UI --- */
 function md(t){return esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/^[-•]\s?/gm,"▸ ").replace(/\n/g,"<br>")}
@@ -98,6 +99,7 @@ async function send(raw){
   const ps=!photo&&S.tab==="train"&&session()&&S.active?parseSet(text):null;
   if(ps){const e=sessionOrBlank().exercises.find(x=>x.key===S.active);let w=ps.w;
     if(w==null){const ws=e?work(e.sets):[];const d=S.draft[S.active];w=ws.length?ws[ws.length-1].w:(d?d.w:null);if(w==null){pushMsg("a","What weight? Send it like **72.5x6**.");return}}
+    {const bad=setProblem(w,ps.r);if(bad){pushMsg("a",bad+". Send it like **72.5x6**.");return}}
     return coachAfterSet(logSet(S.active,w,ps.r,ps.rir,false),false)}
   if(!AI.fn&&AI.mirror){if(AI.saved)return logOnly(text,photo);persistChat();note("Saved here. Your coach answers in your Claude chat: send it there for a reply.");return}
   if(!AI.fn){pushMsg("a",session()?"I understand **x12**, **72.5x6**, **BW x10** and **@2** for reps in reserve. The AI coach is offline in this view.":`Type a day to start, e.g. **${(nextDay()||"push").toLowerCase()} day**.`);return persistChat()}
