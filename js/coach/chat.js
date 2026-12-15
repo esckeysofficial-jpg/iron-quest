@@ -4,7 +4,7 @@ import {P,clone,dateObj,esc,fmtDate,sid,toast,today,wtxt} from "../core/util.js"
 import {dayList,nextDay,normDay,planList} from "../game/plan.js";
 import {badgeFor,cmp,foodTotals,history,metric,setsTxt,weekVolume,work} from "../game/stats.js";
 import {save} from "../core/sync.js";
-import {isoShift,logSet,savePlan,session,sessionKeys,sessionOrBlank,startSession,writeSession} from "../game/log.js";
+import {fitSessionToGym,isoShift,logSet,savePlan,session,sessionKeys,sessionOrBlank,startSession,writeSession} from "../game/log.js";
 import {render} from "../views/render.js";
 import {flushChanges,planEntry,reportRows,stallInfo} from "../game/targets.js";
 import {go} from "../views/bind.js";
@@ -46,7 +46,7 @@ ${(()=>{const b=(S.briefings||{})[isoShift(today(),-1)];return b&&b.text?"LAST N
   try{const r=await fn([{role:"user",content:rules},{role:"user",content:`STATE:
 ${stateText()}
 FULL PLAN:
-${dayList().map(d=>`${d}: `+planList(d).map(p=>`${p.key} ${p.sets||"?"} sets, target ${p.target||"-"}${p.gymTargets&&Object.keys(p.gymTargets).length?" [this target is for the main gym; other gyms: "+Object.entries(p.gymTargets).map(([g,t])=>g+" = "+t).join(" | ")+"]":""}`).join("; ")+((S.plan.dayNotes||{})[d]?` (note: ${S.plan.dayNotes[d]})`:"")).join("\n")}
+${dayList().map(d=>`${d}: `+planList(d).map(p=>`${p.key}${p.gyms&&p.gyms.length?" [only at: "+p.gyms.join(", ")+"]":""} ${p.sets||"?"} sets, target ${p.target||"-"}${p.gymTargets&&Object.keys(p.gymTargets).length?" [this target is for the main gym; other gyms: "+Object.entries(p.gymTargets).map(([g,t])=>g+" = "+t).join(" | ")+"]":""}`).join("; ")+((S.plan.dayNotes||{})[d]?` (note: ${S.plan.dayNotes[d]})`:"")).join("\n")}
 
 ${extra.note?extra.note+"\n\n":""}MESSAGE: ${text||"(photo of food)"}`}],{cache:false,modelTier:(extra.tier==="quick"?"default":"complex"),tools:tools.slice(0,AI.tools||tools.length),...(photo&&AI.images?{images:[photo]}:{}),onText:({text})=>{bubble.t=text;if(extra.hook)extra.hook(text,false);const el=$("live");if(el)el.innerHTML=md(text)}});bubble.t=r.text;if(extra.hook)extra.hook(r.text,true)}
   catch(e){bubble.t=(e&&e.text)||"Couldn't answer right now. Try again, or send it in your Claude chat.";if(extra.hook)extra.hook(bubble.t,false)}
@@ -72,7 +72,7 @@ function coachChrome(){
   q.querySelectorAll("[data-chip]").forEach(b=>b.onclick=()=>send(b.dataset.chip))}
 document.addEventListener("change",ev=>{const t=ev.target;if(!t)return;
   if(t.id==="gym-sel"){S.gym=t.value;try{localStorage.setItem("iq_gym",S.gym)}catch(_){}render()}
-  if(t.id==="gym-cur"){const s=session();if(!s)return;const c=clone(s);c.gym=t.value;S.gym=t.value;try{localStorage.setItem("iq_gym",S.gym)}catch(_){}S.draft={};writeSession(c);render();toast("GYM: "+t.value.toUpperCase())}});
+  if(t.id==="gym-cur"){const s=session();if(!s)return;const c=clone(s);c.gym=t.value;fitSessionToGym(c,t.value);S.gym=t.value;try{localStorage.setItem("iq_gym",S.gym)}catch(_){}S.draft={};writeSession(c);render();toast("GYM: "+t.value.toUpperCase())}});
 $("chat-form").onsubmit=e=>{e.preventDefault();const v=$("chat-in").value;$("chat-in").value="";send(v)};
 $("stop").onclick=()=>AI.ctl&&AI.ctl.abort();
 $("photo").onchange=e=>{const f=e.target.files&&e.target.files[0];S.photo=f||null;$("photo-chip").hidden=!f;$("photo-name").textContent=f?"Photo attached: "+f.name:"";e.target.value=""};

@@ -5,6 +5,9 @@ import {session} from "./log.js";
 /* ---------- plan / days ---------- */
 function dayList(){const p=S.plan||{};return (p.dayOrder&&p.dayOrder.length?p.dayOrder:Object.keys(p.days||{}))}
 function planList(day){return (S.plan&&S.plan.days&&S.plan.days[day||S.day])||[]}
+/* each gym has its own exercise list: an entry with gyms:[...] is done only at those gyms; no gyms field = every gym */
+function atGym(p,g){return !p||!Array.isArray(p.gyms)||!p.gyms.length||!g||p.gyms.includes(g)}
+function gymPlan(day,g){return planList(day).filter(p=>atGym(p,g))}
 function normDay(s){
   s=String(s||"").toLowerCase().replace(/\b(start|day|workout|training)\b/g,"").replace(/\s+/g," ").trim();if(!s)return null;
   const L=dayList();const ex=L.find(d=>d.toLowerCase()===s);if(ex)return ex;
@@ -28,4 +31,4 @@ function restFor(key,wu){if(wu)return 60;{const se=sessEx(key);if(se&&se.rest)re
 function isBarbell(key){return /barbell|bench press|back squat|front squat|deadlift|overhead press|romanian/i.test(key)&&!/\bdb\b|dumbbell|machine|smith/i.test(key)}
 function plates(w){const per=(w-20)/2;if(per<=0)return "empty bar (20 kg)";const out=[];let left=per;for(const p of [25,20,15,10,5,2.5,1.25]){while(left>=p-1e-9){out.push(p);left-=p}}return out.join(" + ")+(left>0.01?" (+"+left.toFixed(2)+")":"")}
 
-export {dayList,isBarbell,lastTrained,muscleOf,nextDay,normDay,planList,plates,restFor,sessEx};
+export {atGym,dayList,gymPlan,isBarbell,lastTrained,muscleOf,nextDay,normDay,planList,plates,restFor,sessEx};

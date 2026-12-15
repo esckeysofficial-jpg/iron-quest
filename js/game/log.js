@@ -1,8 +1,8 @@
 // Sessions, logging sets and food, meal templates
 import {$,S} from "../core/state.js";
 import {clone,dateObj,isoDate,sid,toast,today,wtxt} from "../core/util.js";
-import {planList,restFor} from "./plan.js";
-import {bestMetric,foodTotals,metric,selGym,setsTxt,work} from "./stats.js";
+import {atGym,gymPlan,planList,restFor} from "./plan.js";
+import {bestMetric,foodTotals,mainGym,metric,selGym,setsTxt,work} from "./stats.js";
 import {save} from "../core/sync.js";
 import {startRest} from "../views/rest-timer.js";
 import {celebrate} from "./celebrate.js";
@@ -13,11 +13,14 @@ import {targetSet} from "./targets.js";
 function session(){if(!S.day)return null;return S.workouts[sid(S.date,S.day)]||null}
 function sessionOrBlank(){return session()||{date:S.date,day:S.day,exercises:[],notes:""}}
 function writeSession(s){const id=sid(s.date,s.day);s.lt=Date.now();S.workouts[id]=s;save("log/workouts/"+id,s)}
-function sessionKeys(){const keys=planList().map(p=>p.key);const s=sessionOrBlank();for(const e of s.exercises)if(!keys.includes(e.key))keys.push(e.key);return keys}
+function sessionKeys(){const s=sessionOrBlank();const keys=gymPlan(s.day||S.day,s.gym||selGym()).map(p=>p.key);for(const e of s.exercises)if(!keys.includes(e.key))keys.push(e.key);return keys}
+/* switching a workout to another gym: drop that day's empty exercises the new gym doesn't do, add the ones it does; logged sets always stay */
+function fitSessionToGym(s,g){g=g||s.gym||mainGym();const L=planList(s.day);const out=s.exercises.filter(e=>{const p=L.find(x=>x.key===e.key);return !p||atGym(p,g)||(e.sets&&e.sets.length)});
+  for(const p of gymPlan(s.day,g))if(!out.some(e=>e.key===p.key))out.push({key:p.key,sets:[]});s.exercises=out;reorder(s);return s}
 function todaysSessions(date){return Object.values(S.workouts).filter(w=>w.date===(date||S.date))}
 function startSession(day,useChosenDate){
   if(!(useChosenDate&&S.viewPast))S.date=today();S.day=day;let s=session();
-  if(!s){s={date:S.date,day,exercises:planList(day).map(p=>({key:p.key,sets:[]})),notes:"",gym:selGym(),started:new Date().toISOString()};writeSession(s)}
+  if(!s){s={date:S.date,day,exercises:gymPlan(day,selGym()).map(p=>({key:p.key,sets:[]})),notes:"",gym:selGym(),started:new Date().toISOString()};writeSession(s)}
   else if(s.finished){s=clone(s);delete s.finished;writeSession(s)}
   const keepPast=useChosenDate&&S.viewPast&&S.date!==today();S.active=null;S.showMenu=false;S.viewPast=keepPast;S.tab="train";try{localStorage.setItem("iq_tab","train")}catch(e){}render();return s}
 /* strict matcher for program edits: exact name (ignoring case/punctuation) or a unique prefix; never fuzzy, so a gym-specific variant can't overwrite the main exercise */
@@ -62,4 +65,4 @@ function isoShift(d,days){const x=dateObj(d);x.setDate(x.getDate()+days);return 
 function logTemplate(t,date){date=date||S.foodDate||today();const m=clone(S.meals[date]||{date,items:[]});const at=new Date().toISOString();for(const i of t.items)m.items.push({...i,tpl:t.name,at});m.lt=Date.now();S.meals[date]=m;save("log/meals/"+date,m);renderSoft();return foodTotals(m)}
 function savePlan(){if(!S.plan)S.plan={days:{}};save("plan",S.plan)}
 
-export {addFood,findTemplate,foodLogText,isoShift,logSet,logTemplate,matchEx,savePlan,saveTemplates,session,sessionKeys,sessionOrBlank,startSession,strictEx,todaysSessions,tplTotals,upsertTemplate,workoutText,writeSession};
+export {addFood,findTemplate,fitSessionToGym,foodLogText,isoShift,logSet,logTemplate,matchEx,savePlan,saveTemplates,session,sessionKeys,sessionOrBlank,startSession,strictEx,todaysSessions,tplTotals,upsertTemplate,workoutText,writeSession};

@@ -1,8 +1,8 @@
 // Auto-progression targets, set defaults, workout report rows
 import {AI,S} from "../core/state.js";
 import {dateObj,esc,fmtDate,today,wtxt} from "../core/util.js";
-import {dayList,muscleOf,planList,sessEx} from "./plan.js";
-import {badgeFor,bestMetric,cmp,gymList,gymT,history,isMachine,lastBefore,mainGym,metric,setT,setsTxt,work} from "./stats.js";
+import {atGym,dayList,muscleOf,planList,sessEx} from "./plan.js";
+import {badgeFor,bestMetric,bumpT,cmp,gymList,gymT,history,isMachine,lastBefore,mainGym,metric,setT,setsTxt,work} from "./stats.js";
 import {savePlan} from "./log.js";
 import {parseTarget,targetAt,workWeightMatch} from "./target-parse.js";
 import {persistChat,pushMsg} from "../coach/chat.js";
@@ -54,8 +54,14 @@ function autoTargets(s){if(!S.plan||!s)return;let ch=false;const L=planList(s.da
       const nt=`${wtxt(top)} kg, build to ${goal}, then +${wtxt(inc)} kg (first session at ${g}: ${at.map(x=>x.r).join("/")} done ${fmtDate(s.date)})`;setT(p,e.key,g,nt);logPlanChange(`${s.day} · ${e.key} @ ${g}: starting weight saved → ${nt}`);ch=true;continue}
     const cur=gymT(p,e.key,g);if(!cur)continue;const nt=effTarget(cur,{date:s.date,sets:e.sets});
     const stored=(mach&&g!==mainGym())?(p.gymTargets||{})[g]:p.target;const fin=/✔ all reps hit/.test(nt)?cur:nt;
-    if(fin!==stored){setT(p,e.key,g,fin);logPlanChange(`${s.day} · ${e.key}${mach&&g!==mainGym()?" @ "+g:""}: ${stored||"-"} → ${fin}`);ch=true}}}
+    if(fin!==stored){setT(p,e.key,g,fin);logPlanChange(`${s.day} · ${e.key}${mach&&g!==mainGym()?" @ "+g:""}: ${stored||"-"} → ${fin}`);ch=true;
+      if(mach)syncUp(p,e.key,g,stored,fin,s)}}}
   finally{S._gymFor=null}if(ch)savePlan()}
+/* machines keep their own weight per gym, but progress is shared: when the weight goes up at one gym, every other gym that does this exercise moves up one step of its own (its "then +N kg", else 2.5 kg) */
+function stepOf(t){const m=String(t||"").match(/then\s*\+\s*(\d+(?:[.,]\d+)?)\s*kg/i);return m?+m[1].replace(",","."):2.5}
+function syncUp(p,k,g,before,after,s){if(p.syncGyms===false)return;const w0=workWeightMatch(before),w1=workWeightMatch(after);if(!w0||!w1||!(w1.w>w0.w))return;
+  for(const og of gymList()){if(og===g||!atGym(p,og))continue;const cur=og===mainGym()?p.target:(p.gymTargets||{})[og];if(!cur||/^First time|find your (working )?weight/i.test(cur)||!workWeightMatch(cur))continue;
+    const nt=bumpT(cur,stepOf(cur));if(nt===cur)continue;setT(p,k,og,nt);logPlanChange(`${s.day} · ${k}${og!==mainGym()?" @ "+og:""}: ${cur} → ${nt} (moved up with ${g}, ${fmtDate(s.date)})`)}}
 function planEntry(k){const _pe=_planEntry(k);if(_pe)return _pe;const se=sessEx(k);return se&&se.target?{key:k,target:se.target,sets:se.planned||3,muscle:muscleOf(k)}:_pe}
 function _planEntry(k){for(const d of [S.day,...dayList()]){const p=planList(d).find(x=>x.key===k);if(p)return p}return null}
 function targetSet(k,n){const p=planEntry(k);if(!p)return null;const tt=gymT(p,k);if(!tt)return null;const t=targetAt(parseTarget(effTarget(tt,lastBefore(k,S.date)),{bw:isBodyweight(k)}),n);return t&&t.r!=null?t:null}
