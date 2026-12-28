@@ -1,0 +1,28 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {atGym,blankActs,cleanActs,cleanCard,crewXP,duelsFor,feed,gymKey,inbox,monday,pruneActs,raid,rankings,shift} from "../js/social/core.js";
+const NOW=Date.parse("2026-12-30T18:00:00Z"),T="2026-12-30";
+const card=(id,o)=>cleanCard(id,{name:id,lvl:5,gyms:["Lemon Skanstes"],days:{},...o},NOW);
+const day=(s,g="lemon-skanstes",x=s*10)=>({s,x,w:1,g:{[g]:s}});
+
+test("the same gym typed differently is one place",()=>{for(const g of ["Lemon Gym Skanstes","lemon  skanstes ","LEMON-SKANSTES"])assert.equal(gymKey(g),"lemon-skanstes");
+  assert.equal(gymKey("Lemon Gym Āgenskalns"),"lemon-agenskalns");assert.notEqual(gymKey("Lemon Imanta"),gymKey("Lemon Skanstes"));assert.equal(gymKey("Gym"),"gym");assert.equal(gymKey("Спортзал №1"),"спортзал-1")});
+test("weeks start on Monday, also across the new year",()=>{assert.equal(monday("2027-01-03"),"2026-12-28");assert.equal(monday("2026-12-28"),"2026-12-28");assert.equal(shift("2026-12-31",1),"2027-01-01")});
+test("a hostile card is cut down to safe values",()=>{const c=cleanCard("x",{name:"  Bob\u202e<b>  ",lvl:1e9,tier:-4,gear:["nope","hair-buzz",{}],look:{skin:"9",style:"<svg>"},gyms:["A","a "," ",5],days:{bad:1,"2026-12-30":{s:9999,x:"z",g:{"Not A Key":3}},"2026-99-99":{}},live:{gym:"A",at:NOW+9e9,sets:-1},feed:[null,{id:"1",k:"evil",d:T},{id:"2",k:"workout",d:T,prs:"no"}]},NOW);
+  assert.equal(c.name,"Bob <b>");assert.equal(c.lvl,500);assert.equal(c.tier,0);assert.deepEqual(c.gear,["hair-buzz"]);assert.equal(c.look.style,"short");assert.equal(c.look.skin,3);assert.deepEqual(c.days,{[T]:{s:200,x:0,w:0,g:{}}});assert.equal(c.live.at,NOW);assert.equal(c.live.sets,0);assert.equal(c.feed.length,1);
+  assert.equal(cleanCard("x",null,NOW),null);assert.deepEqual(cleanActs("junk",NOW),blankActs());assert.deepEqual(cleanActs({react:{a:{e:"constructor"}},fives:[null],plans:[{id:"1",d:"x"}]},NOW),blankActs())});
+test("floor: live first, an abandoned workout is not live, then the last 14 days",()=>{const live=(at,gym="Lemon Skanstes")=>({live:{id:"w",gym,day:"Push",started:at,at,sets:3}});
+  const L=[card("old",{days:{"2026-12-01":day(9)}}),card("reg",{days:{"2026-12-28":day(9)}}),card("on",live(NOW-5*6e4)),card("gone",{...live(NOW-90*6e4),days:{[T]:day(4)}}),card("else",live(NOW,"KGR gym"))];const g=atGym(L,"lemon-skanstes",NOW,T);
+  assert.deepEqual(g.live.map(c=>c.id),["on"]);assert.deepEqual(g.regular.map(r=>r.c.id),["gone","reg"]);assert.deepEqual(g.listed.map(c=>c.id).sort(),["else","old"])});
+test("rankings count from Monday and share a place on a tie",()=>{const L=[card("a",{days:{"2026-12-27":day(50),"2026-12-28":day(10)}}),card("b",{days:{"2026-12-29":day(20)}}),card("c",{days:{"2026-12-30":day(10)}})];
+  assert.deepEqual(rankings(L,"x",T).map(r=>[r.c.id,r.v,r.pos]),[["b",200,1],["a",100,2],["c",100,2]])});
+test("raid adds the gym's sets this week; stages never go back",()=>{const L=[card("a",{days:{"2026-12-28":day(80),"2026-12-29":day(60,"kgr")}}),card("b",{days:{"2026-12-29":day(40)}})];const r=raid(L,"lemon-skanstes",T);
+  assert.equal(r.total,120);assert.equal(r.beaten,1);assert.equal(r.hit,20);assert.equal(r.hp,150);const more=raid([...L,card("c",{days:{[T]:day(1)}})],"lemon-skanstes",T);assert.equal(more.beaten,1);assert.equal(raid([card("z",{days:{[T]:day(200),"2026-12-29":day(200),"2026-12-28":day(200)}}),card("y",{days:{[T]:day(200),"2026-12-29":day(200),"2026-12-28":day(200)}})],"lemon-skanstes",T).all,true)});
+test("a duel waits, runs 7 days from acceptance, ends and drops off",()=>{const L=[card("a",{days:{"2026-12-20":day(90),"2026-12-21":day(10),"2026-12-27":day(5),"2026-12-28":day(99)}}),card("b",{days:{"2026-12-22":day(12)}})];
+  const acts=ans=>({a:{...blankActs(),duels:[{id:"d",to:"b",m:"s",t:NOW-864e5}]},b:{...blankActs(),answers:ans?{"a|d":{a:"yes",d:"2026-12-21",t:NOW}}:{}}});
+  assert.equal(duelsFor("b",L,acts(false),T,NOW)[0].st,"wait");const on=duelsFor("a",L,acts(true),"2026-12-27",NOW)[0];assert.deepEqual([on.st,on.pa,on.pb,on.left],["on",15,12,1]);const over=duelsFor("a",L,acts(true),T,NOW)[0];assert.deepEqual([over.st,over.win,over.pa],["over","a",15]);
+  assert.equal(duelsFor("a",L,acts(true),"2027-01-04",NOW).length,0);assert.equal(duelsFor("c",L,acts(true),T,NOW).length,0)});
+test("inbox holds only what was aimed at me, on posts that exist",()=>{const L=[card("me",{feed:[{id:"w1",k:"workout",d:T,day:"Push"}]}),card("b")];
+  const b={...blankActs(),fives:[{to:"me",t:5},{to:"z",t:6}],react:{"me|w1":{e:"fire",t:7},"me|gone":{e:"fire",t:8}},talk:[{id:"1",on:"me|w1",x:"Nice",t:9}]};
+  assert.deepEqual(inbox("me",L,{me:blankActs(),b}).map(i=>i.k),["talk","react","five"]);assert.equal(inbox("me",[L[0]],{b}).length,0,"a hidden player leaves the inbox");assert.equal(feed(L,T).length,1)});
+test("crew XP and pruning",()=>{assert.deepEqual(crewXP({claims:{k:{n:2,d:T,g:"KGR"}},buddy:{w:{d:T,n:"Bo"},bad:{}}}).map(e=>e.x),[100,25]);assert.deepEqual(crewXP(null),[]);
+  const a=pruneActs({...blankActs(),fives:Array.from({length:99},(_,i)=>({to:"b",t:i})),plans:[{id:"1",d:"2026-12-01"},{id:"2",d:T}]},T);assert.equal(a.fives.length,40);assert.equal(a.fives[39].t,98);assert.deepEqual(a.plans.map(p=>p.id),["2"])});

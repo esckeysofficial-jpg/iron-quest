@@ -1,0 +1,120 @@
+// Crew state: what I share, what others share, and every action (high five, react, comment, plan, duel, raid claim).
+// Shared documents: crew/<me> is my card, rebuilt from my own log, so it can always be recreated.
+//                   crewacts/<me> is what I did towards others. Everyone reads both; only I can write mine.
+// Private document: data/users/<me>/social holds my settings, hidden players and crew XP.
+import {$,S} from "../core/state.js";
+import {clone,sid,toast,today} from "../core/util.js";
+import {enqueue,save} from "../core/sync.js";
+import {gymList,mainGym,work} from "../game/stats.js";
+import {worn} from "../game/wallet.js";
+import {demoActs,demoCards,isDemo} from "./demo.js";
+import {BUDDY_XP,KEEP_DAYS,RAID_MIN,RAID_XP,blankActs,cleanActs,cleanCard,gymKey,inbox,isLive,pruneActs,raid,shift} from "./core.js";
+
+const TEST=!!document.querySelector('meta[name="iq:test"]');
+const SHARE={live:true,lifts:true,feed:true};
+const isMe=id=>id===S.uid;
+const joined=()=>!!(S.social&&S.social.joined&&S.uid);
+const share=()=>({...SHARE,...((S.social||{}).share||{})});
+const demoOn=()=>TEST&&joined()&&(S.social.demo??true);
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+/* ---------- my card, built from my own log ---------- */
+/* Never on the card: bodyweight, waist, food, photos, notes, coach chat, warm-ups. */
+function myGyms(){const L=gymList();const from=shift(today(),-KEEP_DAYS);const used=Object.values(S.workouts).filter(w=>w.date>=from&&(w.exercises||[]).some(e=>(e.sets||[]).length)).map(w=>w.gym||mainGym());
+  const pick=(S.social&&S.social.gyms)||[];return [...new Set([...pick.filter(g=>L.includes(g)),...used])]}
+function myLive(){const t=today();const open=Object.values(S.workouts).filter(w=>!w.finished&&w.started&&(w.date===t||Date.now()-Date.parse(w.started)<6*36e5)).sort((a,b)=>(b.lt||0)-(a.lt||0))[0];if(!open)return null;
+  const ex=(open.exercises||[]).filter(e=>work(e.sets).length);
+  return {id:sid(open.date,open.day),gym:open.gym||mainGym(),day:open.day,started:Date.parse(open.started),at:open.lt||Date.parse(open.started),sets:ex.reduce((a,e)=>a+work(e.sets).length,0),ex:ex.length?ex[ex.length-1].key:""}}
+const WEIGHT_BOSS=/^(Scale Slime|Mass Titan)$/;
+function myFeed(sh,from){const g=S.game,out=[];const ev=g.events||[];
+  for(const w of Object.values(S.workouts)){if(w.date<from||(!w.finished&&w.date>=today()))continue;const ex=(w.exercises||[]).filter(e=>work(e.sets).length);if(!ex.length)continue;const id=sid(w.date,w.day);
+    const prs=ev.filter(e=>e.pr&&e.w===id);const sets=ex.reduce((a,e)=>a+work(e.sets).length,0);
+    out.push({id,k:"workout",d:w.date,at:Date.parse(w.ended)||w.lt||0,day:w.day,gym:w.gym||mainGym(),mins:w.started&&w.ended?Math.min(600,Math.round((Date.parse(w.ended)-Date.parse(w.started))/60000)):0,sets,x:ev.filter(e=>e.w===id).reduce((a,e)=>a+e.x,0),
+      vol:sh.lifts?Math.round(ex.reduce((a,e)=>a+work(e.sets).reduce((b,s)=>b+(+s.w||0)*(+s.r||0),0),0)):0,prs:prs.slice(0,8).map(e=>sh.lifts?`${e.pr}: ${e.kind==="reps"?e.v+" reps":Math.round(e.v*10)/10+" kg est. max"}`:e.pr)})}
+  for(const e of ev)if(e.boss&&e.d>=from&&!WEIGHT_BOSS.test(e.boss))out.push({id:"boss-"+e.d+"-"+e.boss.toLowerCase().replace(/[^a-z0-9]+/g,"-"),k:"boss",d:e.d,at:0,name:e.boss});
+  /* level-ups: replay all XP by date and note the day each level was reached */
+  const asc=[...ev].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);let xp=g.xp-ev.reduce((a,e)=>a+e.x,0),lvl=1,rest=xp;const up=d=>{while(rest>=100+50*(lvl-1)){rest-=100+50*(lvl-1);lvl++;if(d&&d>=from)out.push({id:"lvl-"+lvl,k:"level",d,at:0,lvl})}};up("");
+  for(const e of asc){rest+=e.x;up(e.d)}
+  return out.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.at-a.at).slice(0,15)}
+function buildCard(){const g=S.game,p=S.profile,sh=share(),from=shift(today(),-KEEP_DAYS),days={};
+  for(const w of Object.values(S.workouts)){if(w.date<from)continue;const n=(w.exercises||[]).reduce((a,e)=>a+work(e.sets).length,0);if(!n)continue;const k=gymKey(w.gym||mainGym()),id=sid(w.date,w.day);
+    const d=days[w.date]=days[w.date]||{s:0,x:0,w:0,g:{}};d.s+=n;d.w++;d.x+=(g.events||[]).filter(e=>e.w===id).reduce((a,e)=>a+e.x,0);d.g[k]=(d.g[k]||0)+n}
+  const lk=p.look||{};
+  return {v:1,name:String(p.name||"Hero"),lvl:g.lvl,rank:g.rank,tier:g.build.tier,build:g.build.name,streak:g.st.weeks,look:{skin:lk.skin??1,hair:lk.hair??1,outfit:lk.outfit??0,style:lk.style||"short",top:!!lk.top},gear:Object.values(worn(S.shop)).map(i=>i.id),
+    gyms:myGyms(),days,lifts:sh.lifts?{...g.build.lifts}:null,live:sh.live?myLive():null,feed:sh.feed?myFeed(sh,shift(today(),-21)):[]}}
+const loadedAll=()=>["workouts","meals","body","plan","shop","crew"].every(k=>S.got[k]);
+let pubT=null,lastPub=null;
+/* key order differs between a fresh object and one read back from the store, so compare with sorted keys */
+const stable=v=>JSON.stringify(v,(k,x)=>x&&typeof x==="object"&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort((a,b)=>a[0]<b[0]?-1:1)):x);
+function publishSoon(ms){if(!joined())return;clearTimeout(pubT);pubT=setTimeout(publish,ms||1200)}
+function publish(){if(!joined()||!S.db||!S.profile||!S.game||S.writeDenied||!loadedAll())return;
+  const card=JSON.parse(JSON.stringify(buildCard()));const key=stable(card);if(key===lastPub)return;lastPub=key;save("/crew/"+S.uid,card);buddyCheck()}
+
+/* ---------- everyone ---------- */
+function crewCards(){const now=Date.now(),mute=new Set((S.social&&S.social.mutes)||[]),out=[];if(!joined())return out;
+  if(S.profile&&S.game){const me=cleanCard(S.uid,buildCard(),now);if(me)out.push(me)}
+  for(const [id,raw] of Object.entries(S.crew||{})){if(isMe(id)||mute.has(id))continue;const c=cleanCard(id,raw,now);if(c)out.push(c)}
+  if(demoOn())out.push(...demoCards(gymList(),today(),now).filter(c=>!mute.has(c.id)));return out}
+const myActs=()=>cleanActs((S.acts||{})[S.uid],Date.now());
+function crewActs(){const now=Date.now(),o={};for(const [id,raw] of Object.entries(S.acts||{}))o[id]=cleanActs(raw,now);const me=o[S.uid]||blankActs();
+  if(demoOn()){const d=S.demoActs||blankActs();o[S.uid]={...me,fives:[...me.fives,...d.fives],react:{...me.react,...d.react},talk:[...me.talk,...d.talk],joins:{...me.joins,...d.joins},duels:[...me.duels,...d.duels]};
+    Object.assign(o,demoActs(d,S.uid,gymList(),today(),blankActs))}else o[S.uid]=me;return o}
+/* one place for every action. Anything aimed at a demo player stays in memory. */
+function act(target,fn){if(isDemo(target)){const a=S.demoActs||blankActs();fn(a);S.demoActs=a;refresh();return true}
+  if(S.writeDenied){toast("YOUR ACCOUNT CAN'T SAVE HERE YET");return false}
+  if(!S.got.acts){toast("STILL LOADING, TRY AGAIN IN A MOMENT");return false}
+  const a=myActs();fn(a);const next={...pruneActs(a,today()),lt:Date.now()};S.acts={...S.acts,[S.uid]:next};save("/crewacts/"+S.uid,clone(next));refresh();return true}
+
+function fivedRecently(id,acts){const f=acts[S.uid].fives.filter(x=>x.to===id).pop();return !!f&&Date.now()-f.t<6*36e5}
+function highFive(ids){ids=ids.filter(id=>!isMe(id)&&!fivedRecently(id,crewActs()));if(!ids.length)return;const t=Date.now();
+  const d=ids.filter(isDemo),r=ids.filter(x=>!isDemo(x));let ok=true;if(d.length)act(d[0],a=>d.forEach(to=>a.fives.push({to,t})));if(r.length)ok=act(r[0],a=>r.forEach(to=>a.fives.push({to,t})));
+  if(ok){toast(ids.length>1?`✋ HIGH-FIVED ${ids.length} PEOPLE`:"✋ HIGH FIVE SENT");try{navigator.vibrate&&navigator.vibrate(30)}catch(_){}if(d.length)setTimeout(refresh,1600)}}
+function react(key,e){act(key,a=>{if(a.react[key]&&a.react[key].e===e)delete a.react[key];else a.react[key]={e,t:Date.now()}})}
+function comment(key,x){return act(key,a=>a.talk.push({id:newId(),on:key,x:String(x).slice(0,200),t:Date.now()}))}
+function uncomment(key,id){act(key,a=>{a.talk=a.talk.filter(m=>m.id!==id)})}
+function addPlan(p){return act("",a=>a.plans.push({...p,id:newId(),t:Date.now()}))}
+function dropPlan(id){act("",a=>{a.plans=a.plans.filter(p=>p.id!==id)})}
+function joinPlan(key){act(key,a=>{if(a.joins[key])delete a.joins[key];else a.joins[key]=Date.now()})}
+function challenge(id,m){return act(id,a=>a.duels.push({id:newId(),to:id,m,t:Date.now()}))}
+function answerDuel(key,yes){act(key,a=>{a.answers[key]={a:yes?"yes":"no",d:today(),t:Date.now()}})}
+function dropDuel(id,to){act(to,a=>{a.duels=a.duels.filter(d=>d.id!==id)})}
+function toggleSpot(){const l=myLive();if(!l)return;const on=myActs().spot===l.id;if(act("",a=>{a.spot=on?"":l.id}))toast(on?"SPOT REQUEST OFF":"PEOPLE AT YOUR GYM CAN SEE YOU NEED A SPOT")}
+
+/* ---------- private settings and crew XP ---------- */
+function saveSocial(patch){S.social={...(S.social||{}),...patch};save("social",clone(S.social))}
+function mute(id,on){const L=((S.social||{}).mutes||[]).filter(x=>x!==id);saveSocial({mutes:on?[...L,id]:L});refresh()}
+function realRaid(gk){return raid(crewCards().filter(c=>!c.demo),gk,today())}
+function raidClaim(gk){const r=realRaid(gk);const mine=(r.rows.find(x=>isMe(x.c.id))||{n:0}).n;const got=+((((S.social||{}).claims||{})[r.key]||{}).n)||0;return {n:mine>=RAID_MIN?Math.max(0,r.beaten-got):0,mine,r}}
+function claimRaid(gk,name){const {n,r}=raidClaim(gk);if(!n)return;const c=(S.social.claims||{});saveSocial({claims:{...c,[r.key]:{n:r.beaten,d:today(),g:name}}});toast(`RAID REWARD +${n*RAID_XP} XP`,true)}
+/* trained at the same gym at the same time as someone else: a small bonus, once per workout */
+function buddyCheck(){if(!joined()||!S.got.social)return;const l=myLive();if(!l||!l.sets||!share().live)return;const b=S.social.buddy||{};if(b[l.id])return;const now=Date.now(),gk=gymKey(l.gym);
+  const who=crewCards().find(c=>!c.demo&&!isMe(c.id)&&isLive(c,now)&&c.live.sets>0&&gymKey(c.live.gym)===gk);if(!who)return;
+  saveSocial({buddy:{...Object.fromEntries(Object.entries(b).slice(-400)),[l.id]:{d:today(),n:who.name}}});toast(`TRAINING WITH ${who.name.toUpperCase()} · +${BUDDY_XP} XP`,true)}
+
+/* ---------- join, leave, subscribe ---------- */
+let unsub=[];
+function join(sh,gyms){saveSocial({joined:true,since:(S.social&&S.social.since)||today(),share:sh,gyms,seen:Date.now()});subscribe();refresh()}
+function leave(){unsub.forEach(f=>f());unsub=[];clearTimeout(pubT);lastPub=null;saveSocial({joined:false});for(const c of ["crew","crewacts"]){const p=c+"/"+S.uid;enqueue(()=>S.db.doc(p).delete())}S.crew={};S.acts={};S.got.crew=S.got.acts=false;seen=null}
+function subscribe(){if(!S.db||unsub.length||!joined())return;const sub=(name,key)=>{unsub.push(S.db.collection(name).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=clone(d.data()));
+      /* my own newer copy wins while its write is still on the way */
+      const L=(S[key]||{})[S.uid];if(key==="acts"&&L&&L.lt&&L.lt>((o[S.uid]||{}).lt||0)&&Date.now()-L.lt<120000)o[S.uid]=L;
+      S[key]=o;if(!(snap.metadata&&snap.metadata.fromCache)){S.got[key]=true;if(key==="crew"){lastPub=o[S.uid]?stable(o[S.uid]):null;publishSoon(400)}}
+      notice();buddyCheck();refresh()},()=>{S.crewErr=true;refresh()}))};sub("crew","crew");sub("crewacts","acts")}
+/* short pop-ups for things that matter right now; the first load is silent */
+let seen=null;
+function notice(){if(!S.got.crew||!S.got.acts||!S.uid)return;const now=Date.now(),cards=crewCards().filter(c=>!c.demo&&!isMe(c.id)),acts=crewActs(),l=myLive(),gk=l&&gymKey(l.gym);const cur=new Map();
+  for(const c of cards){if(gk&&isLive(c,now)&&gymKey(c.live.gym)===gk){cur.set("in|"+c.id+c.live.id,`${c.name} (LV ${c.lvl}) IS TRAINING HERE NOW`);if(acts[c.id]&&acts[c.id].spot===c.live.id)cur.set("spot|"+c.id+c.live.id,`${c.name} NEEDS A SPOT`)}
+    for(const f of (acts[c.id]||blankActs()).fives)if(f.to===S.uid)cur.set("five|"+c.id+f.t,`✋ ${c.name} HIGH-FIVED YOU`);
+    for(const d of (acts[c.id]||blankActs()).duels)if(d.to===S.uid)cur.set("duel|"+c.id+d.id,`⚔ ${c.name} CHALLENGED YOU`)}
+  if(seen){const fresh=[...cur].filter(([k])=>!seen.has(k));if(fresh.length)toast(fresh[fresh.length-1][1].toUpperCase())}
+  seen=new Set([...(seen||[]),...cur.keys()])}
+function crewInbox(){return joined()?inbox(S.uid,crewCards(),crewActs()):[]}
+function unread(list){const s=(S.social&&S.social.seen)||0;return (list||crewInbox()).filter(i=>i.t>s).length}
+/* the views register their redraw here, so this file never imports them */
+let redraw=()=>{};function onRefresh(f){redraw=f}
+function refresh(){redraw()}
+window.addEventListener("iq-data",()=>publishSoon());
+setInterval(()=>{if(joined()&&!document.hidden)refresh()},60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&joined()){publishSoon();refresh()}});
+
+export {TEST,act,addPlan,answerDuel,buildCard,challenge,claimRaid,comment,crewActs,crewCards,crewInbox,demoOn,dropDuel,dropPlan,fivedRecently,highFive,isMe,join,joinPlan,joined,leave,mute,myGyms,myLive,onRefresh,publishSoon,raidClaim,react,saveSocial,share,subscribe,toggleSpot,uncomment,unread};

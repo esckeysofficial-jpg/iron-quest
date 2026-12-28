@@ -7,6 +7,7 @@ import {enqueue,save} from "../core/sync.js";
 import {addFood,logSet,logTemplate,savePlan,saveTemplates,session,sessionOrBlank,startSession,upsertTemplate,writeSession} from "../game/log.js";
 import {stopRest} from "./rest-timer.js";
 import {askGym,needsGym} from "./gym-ask.js";
+import {showLobby} from "./crew.js";
 import {setlineW} from "./train.js";
 import {render,renderSoft} from "./render.js";
 import {applyCheckinPlan,curSV,readSurvey,runCheckin,startCheckin} from "./checkin.js";
@@ -65,7 +66,7 @@ function bind(){
   v.querySelectorAll("[data-attr]").forEach(b=>b.onchange=()=>{const cur=chosenAttrs(S.profile);const id=b.dataset.attr;
     const next=b.checked?cur.concat(id):cur.filter(x=>x!==id);S.profile={...S.profile,attrs:next};save("profile",S.profile)});
   if($("edit-profile"))$("edit-profile").onclick=()=>{S.editing=true;S.reg=null;window.scrollTo(0,0);render()};
-  v.querySelectorAll("[data-start]").forEach(b=>b.onclick=()=>{const d=b.dataset.start;const past=S.viewPast&&S.date!==today();const begin=()=>{startSession(d,true);if(!past)coachStart(d)};if(needsGym(d,past?S.date:today()))askGym(d,begin);else begin()});
+  v.querySelectorAll("[data-start]").forEach(b=>b.onclick=()=>{const d=b.dataset.start;const past=S.viewPast&&S.date!==today();const begin=()=>{const fresh=!S.workouts[sid(past?S.date:today(),d)];startSession(d,true);if(!past)coachStart(d);if(!past&&fresh)showLobby()};if(needsGym(d,past?S.date:today()))askGym(d,begin);else begin()});
   v.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{syncDraft();S.active=S.active===b.dataset.act?null:b.dataset.act;render()});
   if($("gym-mgr"))$("gym-mgr").ontoggle=e=>{S.gymMgrOpen=e.target.open};
   const gymDone=err=>{if(err){toast(err.toUpperCase());return}S.gymMgrOpen=true;render()};
