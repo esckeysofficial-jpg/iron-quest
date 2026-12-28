@@ -12,7 +12,7 @@ const uniq=a=>[...new Set(a)];
 function gymsOf(card){return uniq([...(card.gyms||[]),(card.live||{}).gym].map(g=>gymKey(g||"")).filter(Boolean)).slice(0,14)}
 /* people my actions are aimed at. Post, plan and duel keys all start with the owner's id. */
 function targetsOf(a){const owner=k=>String(k).split("|")[0];
-  return uniq([...(a.fives||[]).map(f=>f.to),...(a.duels||[]).map(d=>d.to),...(a.talk||[]).map(m=>owner(m.on)),...Object.keys(a.react||{}).map(owner),...Object.keys(a.joins||{}).map(owner),...Object.keys(a.answers||{}).map(owner)].filter(Boolean)).slice(-200)}
+  return uniq([...(a.fives||[]).map(f=>f.to),...(a.duels||[]).map(d=>d.to),...(a.talk||[]).map(m=>owner(m.on)),...Object.keys(a.react||{}).map(owner),...Object.keys(a.joins||{}).map(owner),...Object.keys(a.answers||{}).map(owner),...(a.raid&&a.raid.k?[owner(a.raid.k)]:[]),...Object.keys((a.group||{}).invites||{}),...Object.keys((a.group||{}).out||{}),...(((a.group||{}).fight||{}).who||[])].filter(x=>x&&x!=="world")).slice(-200)}
 function encode(path,data){const kind=path.split("/")[0],o={j:JSON.stringify(data)};
   if(kind==="crew")o.g=gymsOf(data);if(kind==="crewacts")o.to=targetsOf(data);return o}
 function decode(raw){try{return JSON.parse(raw.j)}catch(e){return {}}}

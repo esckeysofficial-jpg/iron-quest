@@ -30,7 +30,7 @@ function accountScreens({auth,account,wipe,done}){
     $("[data-a=again]").onclick=()=>busy(async()=>{await sendEmailVerification(u);say("Sent.")});
     $("[data-a=out]").onclick=()=>signOut(auth)}
 
-  function terms(u){show(`<h2 id="gate-h">Before you play</h2><p>Iron Quest is a shared world. When you join it, other players you don't know can see your hero, name, level, streak and training counts. You choose whether they also see your gym, your lifts and when you're training.</p>
+  function terms(u){show(`<h2 id="gate-h">Before you play</h2><p>Iron Quest is a shared world. When you join it, other players you don't know can see your hero, name, level, streak, training counts and whether you have the app open. You choose whether they also see your gym, your lifts and when you're training.</p>
     <p>Bodyweight, food, notes and your training plan are never shown to anyone.</p><label class="opt"><input type="checkbox" id="g-age"><span>I'm 16 or older</span></label><label class="opt"><input type="checkbox" id="g-terms"><span>I accept the <a href="/privacy.html" target="_blank" rel="noopener">rules and privacy policy</a></span></label>
     <button type="button" class="btn" data-a="go">CONTINUE</button><button type="button" class="link" data-a="out">Sign out</button>`);
     $("[data-a=go]").onclick=()=>{if(!$("#g-age").checked||!$("#g-terms").checked){say("Tick both boxes to continue.");return}busy(async()=>{await account.accept(u.uid);enter(u)})};

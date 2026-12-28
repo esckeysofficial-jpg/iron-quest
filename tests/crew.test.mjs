@@ -1,5 +1,5 @@
 import test from "node:test";import assert from "node:assert/strict";
-import {atGym,blankActs,cleanActs,cleanCard,crewXP,duelsFor,feed,gymKey,inbox,monday,pruneActs,raid,rankings,shift} from "../js/social/core.js";
+import {atGym,blankActs,cleanActs,cleanCard,crewXP,duelsFor,feed,fight,groupInvites,gymKey,inbox,monday,myGroup,pruneActs,rankings,shift,unlocked} from "../js/social/core.js";
 const NOW=Date.parse("2026-12-30T18:00:00Z"),T="2026-12-30";
 const card=(id,o)=>cleanCard(id,{name:id,lvl:5,gyms:["Lemon Skanstes"],days:{},...o},NOW);
 const day=(s,g="lemon-skanstes",x=s*10)=>({s,x,w:1,g:{[g]:s}});
@@ -15,8 +15,18 @@ test("floor: live first, an abandoned workout is not live, then the last 14 days
   assert.deepEqual(g.live.map(c=>c.id),["on"]);assert.deepEqual(g.regular.map(r=>r.c.id),["gone","reg"]);assert.deepEqual(g.listed.map(c=>c.id).sort(),["else","old"])});
 test("rankings count from Monday and share a place on a tie",()=>{const L=[card("a",{days:{"2026-12-27":day(50),"2026-12-28":day(10)}}),card("b",{days:{"2026-12-29":day(20)}}),card("c",{days:{"2026-12-30":day(10)}})];
   assert.deepEqual(rankings(L,"x",T).map(r=>[r.c.id,r.v,r.pos]),[["b",200,1],["a",100,2],["c",100,2]])});
-test("raid adds the gym's sets this week; stages never go back",()=>{const L=[card("a",{days:{"2026-12-28":day(80),"2026-12-29":day(60,"kgr")}}),card("b",{days:{"2026-12-29":day(40)}})];const r=raid(L,"lemon-skanstes",T);
-  assert.equal(r.total,120);assert.equal(r.beaten,1);assert.equal(r.hit,20);assert.equal(r.hp,150);const more=raid([...L,card("c",{days:{[T]:day(1)}})],"lemon-skanstes",T);assert.equal(more.beaten,1);assert.equal(raid([card("z",{days:{[T]:day(200),"2026-12-29":day(200),"2026-12-28":day(200)}}),card("y",{days:{[T]:day(200),"2026-12-29":day(200),"2026-12-28":day(200)}})],"lemon-skanstes",T).all,true)});
+const grp=o=>({id:"g",name:"Iron Pack",invites:{b:1},out:{},open:false,fight:null,best:0,t:1,...o});const A=o=>cleanActs(o,NOW);
+test("raid group: only invited people count as members, unless it is open",()=>{const L=["a","b","c"].map(x=>card(x)),acts=o=>({a:A({group:grp(o)}),b:A({raid:{k:"a|g",t:2}}),c:A({raid:{k:"a|g",t:3}})});
+  assert.deepEqual(myGroup("a",L,acts()).members.map(m=>m.id),["a","b"]);assert.equal(myGroup("c",L,acts()),null);assert.deepEqual(myGroup("c",L,acts({open:true})).members.map(m=>m.id),["a","b","c"]);
+  assert.equal(myGroup("b",L,acts({out:{b:5}})),null);assert.equal(groupInvites("b",L,{...acts(),b:A({})}).length,1);assert.equal(myGroup("b",[L[1]],acts()),null,"group gone with its leader")});
+test("raid fight: same-day bonus, half the group must hit, win and loss",()=>{const F=(who,d="2026-12-28",boss=0)=>({id:"f",boss,d,who,t:1});
+  const a=card("a",{days:{"2026-12-27":day(99),"2026-12-28":day(20),"2026-12-29":day(20)}}),b=card("b",{days:{"2026-12-29":day(10)}}),c=card("c");
+  let f=fight(F(["a","b"]),[a,b],T);assert.deepEqual([f.hp,f.dmg.a,f.dmg.b,f.left,f.st,f.daysLeft],[600,200+300,150,0,"won",5]);assert.equal(f.won,"2026-12-29");
+  f=fight(F(["a","b","c"]),[a,b,c],T);assert.equal(f.dmg.a,450,"2 of 3 on one day is x1.25");assert.equal(f.st,"on");
+  const solo=card("a",{days:{"2026-12-28":day(200,"kgr",2000)}});f=fight(F(["a","b"]),[solo,card("b")],T);assert.deepEqual([f.left,f.st],[0,"on"],"one person can't win alone");assert.equal(fight(F(["a","b"]),[solo,card("b")],"2027-01-04").st,"lost");
+  assert.equal(fight(F(["a","z"]),[a],T).rows.find(r=>r.id==="z").c,null,"a fighter who left")});
+test("bosses unlock one by one; a broken group document is dropped",()=>{const L=[card("a",{days:{"2026-12-28":day(60)}}),card("b",{days:{"2026-12-28":day(60)}})],acts={a:A({group:grp({fight:{id:"f",boss:0,d:"2026-12-28",who:["a","b"]}})}),b:A({raid:{k:"a|g",t:2}})};
+  assert.equal(unlocked(myGroup("a",L,acts),L,T),1);assert.equal(A({group:{id:"g",name:""}}).group,null);assert.equal(A({group:grp({fight:{id:"f",d:"x",who:["a","b"]}})}).group.fight,null);assert.equal(A({group:grp({fight:{id:"f",boss:99,d:T,who:["a","a"]}})}).group.fight,null)});
 test("a duel waits, runs 7 days from acceptance, ends and drops off",()=>{const L=[card("a",{days:{"2026-12-20":day(90),"2026-12-21":day(10),"2026-12-27":day(5),"2026-12-28":day(99)}}),card("b",{days:{"2026-12-22":day(12)}})];
   const acts=ans=>({a:{...blankActs(),duels:[{id:"d",to:"b",m:"s",t:NOW-864e5}]},b:{...blankActs(),answers:ans?{"a|d":{a:"yes",d:"2026-12-21",t:NOW}}:{}}});
   assert.equal(duelsFor("b",L,acts(false),T,NOW)[0].st,"wait");const on=duelsFor("a",L,acts(true),"2026-12-27",NOW)[0];assert.deepEqual([on.st,on.pa,on.pb,on.left],["on",15,12,1]);const over=duelsFor("a",L,acts(true),T,NOW)[0];assert.deepEqual([over.st,over.win,over.pa],["over","a",15]);
@@ -24,5 +34,9 @@ test("a duel waits, runs 7 days from acceptance, ends and drops off",()=>{const 
 test("inbox holds only what was aimed at me, on posts that exist",()=>{const L=[card("me",{feed:[{id:"w1",k:"workout",d:T,day:"Push"}]}),card("b")];
   const b={...blankActs(),fives:[{to:"me",t:5},{to:"z",t:6}],react:{"me|w1":{e:"fire",t:7},"me|gone":{e:"fire",t:8}},talk:[{id:"1",on:"me|w1",x:"Nice",t:9}]};
   assert.deepEqual(inbox("me",L,{me:blankActs(),b}).map(i=>i.k),["talk","react","five"]);assert.equal(inbox("me",[L[0]],{b}).length,0,"a hidden player leaves the inbox");assert.equal(feed(L,T).length,1)});
-test("crew XP and pruning",()=>{assert.deepEqual(crewXP({claims:{k:{n:2,d:T,g:"KGR"}},buddy:{w:{d:T,n:"Bo"},bad:{}}}).map(e=>e.x),[100,25]);assert.deepEqual(crewXP(null),[]);
+test("crew XP and pruning",()=>{assert.deepEqual(crewXP({claims:{k:{n:2,d:T,g:"KGR"}},raids:{q:{b:1,d:T},z:{b:9,d:T}},buddy:{w:{d:T,n:"Bo"},bad:{}}}).map(e=>e.x),[100,150,25]);assert.deepEqual(crewXP(null),[]);
   const a=pruneActs({...blankActs(),fives:Array.from({length:99},(_,i)=>({to:"b",t:i})),plans:[{id:"1",d:"2026-12-01"},{id:"2",d:T}]},T);assert.equal(a.fives.length,40);assert.equal(a.fives[39].t,98);assert.deepEqual(a.plans.map(p=>p.id),["2"])});
+
+import {TOP,H,homeSpot,spot,step} from "../js/social/map.js";
+test("map: junk positions are refused, others stay on the ground, walking arrives",()=>{assert.equal(spot("x",3),null);assert.equal(spot(["a",1],3),null);assert.deepEqual(spot([-99,9e9],3),[30,H-10]);assert.equal(cleanActs({pos:[1,"2"]},NOW).pos,null);assert.deepEqual(cleanActs({pos:[5,6]},NOW).pos,[5,6]);
+  for(const id of ["a","b","u_123"]){const p=homeSpot(id,3);assert.deepEqual(p,homeSpot(id,3));assert.ok(p[1]>=TOP&&p[1]<H)}const o={x:0,y:0,tx:30,ty:40};let i=0;while(step(o,.1)&&i++<99);assert.deepEqual([o.x,o.y],[30,40])});

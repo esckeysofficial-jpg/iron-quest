@@ -4,9 +4,9 @@ import {item} from "../game/catalog.js";
 
 const LIVE_MS=60*60000;            // no set for an hour = they forgot to press finish
 const KEEP_DAYS=35;                // days of training counts kept on a card (covers a 7-day duel and its result)
-const RAID=[100,250,450,700,1000]; // total sets a gym must log in one week for each raid stage
-const RAID_NAMES=["Rust Rat","Chalk Wraith","Plate Ogre","Iron Hydra","Gravity Itself"];
-const RAID_MIN=10,RAID_XP=50,BUDDY_XP=25;
+/* Raid bosses: a raid group fights one at a time for 7 days. hp is per fighter, in damage (= training XP: 10 a set, 50 a record). A usual week is 500-900 per person. */
+const BOSSES=[{name:"Rust Rat",hp:300,xp:100},{name:"Chalk Wraith",hp:500,xp:150},{name:"Plate Ogre",hp:700,xp:200},{name:"Iron Hydra",hp:950,xp:300},{name:"Gravity Itself",hp:1250,xp:400}];
+const GROUP_MAX=8,BUDDY_XP=25;
 const REACTS={fire:"🔥",strong:"💪",clap:"👏",crown:"👑"};
 /* mid-sentence form */
 const metricName=m=>METRICS[m].toLowerCase().replace("xp","XP");
@@ -43,7 +43,7 @@ function cleanCard(id,raw,now){const r=obj(raw),name=str(r.name,20);if(!name)ret
     days:cleanDays(r.days),lifts:r.lifts?{squat:int(L.squat,0,700),bench:int(L.bench,0,600),deadlift:int(L.deadlift,0,700)}:null,
     live:+lv.at>0?{id:str(lv.id,80),gym:str(lv.gym,40),day:str(lv.day,30),started:Math.min(now,+lv.started||+lv.at),at:Math.min(now,+lv.at),sets:int(lv.sets,0,200),ex:str(lv.ex,70)}:null,
     feed:arr(r.feed).slice(0,20).map(p=>cleanPost(p,now)).filter(Boolean)}}
-function blankActs(){return {fives:[],react:{},talk:[],plans:[],joins:{},duels:[],answers:{},spot:""}}
+function blankActs(){return {fives:[],react:{},talk:[],plans:[],joins:{},duels:[],answers:{},spot:"",group:null,raid:{k:"",t:0},pos:null}}
 function cleanActs(raw,now){const r=obj(raw),t=v=>Math.min(now,+v||0),a=blankActs();
   a.fives=arr(r.fives).slice(-60).map(obj).map(f=>({to:str(f.to,80),t:t(f.t)})).filter(f=>f.to&&f.t);
   for(const [k,v] of Object.entries(obj(r.react)).slice(-300))if(Object.hasOwn(REACTS,obj(v).e))a.react[k]={e:v.e,t:t(v.t)};
@@ -52,7 +52,10 @@ function cleanActs(raw,now){const r=obj(raw),t=v=>Math.min(now,+v||0),a=blankAct
   for(const [k,v] of Object.entries(obj(r.joins)).slice(-60))a.joins[k]=t(v);
   a.duels=arr(r.duels).slice(-20).map(obj).map(d=>({id:str(d.id,40),to:str(d.to,80),m:Object.hasOwn(METRICS,d.m)?d.m:"x",t:t(d.t)})).filter(d=>d.id&&d.to);
   for(const [k,v] of Object.entries(obj(r.answers)).slice(-60))a.answers[k]={a:obj(v).a==="yes"?"yes":"no",d:isDay(obj(v).d)?v.d:"",t:t(obj(v).t)};
-  a.spot=str(r.spot,80);return a}
+  a.spot=str(r.spot,80);const q=obj(r.raid);a.raid={k:str(q.k,130),t:t(q.t)};a.pos=arr(r.pos).length===2&&r.pos.every(Number.isFinite)?[...r.pos]:null;
+  const g=obj(r.group);if(str(g.id,40)&&str(g.name,24)){const ids=o=>Object.fromEntries(Object.entries(obj(o)).slice(-60).map(([k,v])=>[str(k,80),t(v)]));const f=obj(g.fight),who=[...new Set(arr(f.who).map(x=>str(x,80)).filter(Boolean))].slice(0,GROUP_MAX);
+    a.group={id:str(g.id,40),name:str(g.name,24),open:!!g.open,t:t(g.t),best:int(g.best,0,BOSSES.length-1),invites:ids(g.invites),out:ids(g.out),fight:str(f.id,40)&&isDay(f.d)&&who.length>1?{id:str(f.id,40),boss:int(f.boss,0,BOSSES.length-1),d:f.d,who,t:t(f.t)}:null}}
+  return a}
 /* keep my own document small: old things drop off by themselves */
 function pruneActs(a,today){const at=v=>typeof v==="number"?v:v.t;const newest=(o,n)=>Object.fromEntries(Object.entries(o).sort((x,y)=>at(y[1])-at(x[1])).slice(0,n));
   return {...a,fives:a.fives.slice(-40),react:newest(a.react,200),talk:a.talk.slice(-80),plans:a.plans.filter(p=>p.d>=today).slice(-8),joins:newest(a.joins,40),duels:a.duels.slice(-15),answers:newest(a.answers,40)}}
@@ -66,7 +69,7 @@ function atGym(cards,gk,now,today){const from=shift(today,-14),live=[],regular=[
     const last=lastAtGym(c,gk);if(last>=from)regular.push({c,last});else if(c.gyms.some(g=>gymKey(g)===gk))listed.push(c)}
   live.sort((a,b)=>a.live.started-b.live.started);regular.sort((a,b)=>a.last<b.last?1:a.last>b.last?-1:b.c.lvl-a.c.lvl);listed.sort((a,b)=>b.lvl-a.lvl);return {live,regular,listed}}
 /* every gym anyone uses, one entry per place, with the most common spelling */
-function gymDirectory(cards){const m=new Map();for(const c of cards)for(const g of c.gyms){const k=gymKey(g);const e=m.get(k)||{key:k,n:0,names:{}};e.n++;e.names[g]=(e.names[g]||0)+1;m.set(k,e)}
+function gymDirectory(cards){const m=new Map();for(const c of cards)for(const g of c.live&&c.live.gym&&!c.gyms.some(x=>gymKey(x)===gymKey(c.live.gym))?[...c.gyms,c.live.gym]:c.gyms){const k=gymKey(g);const e=m.get(k)||{key:k,n:0,names:{}};e.n++;e.names[g]=(e.names[g]||0)+1;m.set(k,e)}
   return [...m.values()].map(e=>({key:e.key,n:e.n,name:Object.entries(e.names).sort((a,b)=>b[1]-a[1])[0][0]})).sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name))}
 
 /* ---------- counts, rankings, raids, duels ---------- */
@@ -76,10 +79,24 @@ function rankings(cards,board,today){const mon=monday(today);
   const val=c=>board==="level"?c.lvl:board==="streak"?c.streak:board==="big3"?(c.lifts?c.lifts.squat+c.lifts.bench+c.lifts.deadlift:0):sum(c,mon,today,board);
   const rows=cards.map(c=>({c,v:val(c)})).filter(r=>r.v>0).sort((a,b)=>b.v-a.v||b.c.lvl-a.c.lvl||a.c.name.localeCompare(b.c.name));
   let p=0;rows.forEach((r,i)=>{if(!i||r.v!==rows[i-1].v)p=i+1;r.pos=p});return rows}
-/* The gym's weekly raid: every working set logged there this week is one hit. The targets are fixed, so a win is never taken back when someone new joins. */
-function raid(cards,gk,today){const mon=monday(today);const rows=cards.map(c=>({c,n:sum(c,mon,today,"s",gk)})).filter(r=>r.n>0).sort((a,b)=>b.n-a.n);
-  const total=rows.reduce((a,r)=>a+r.n,0),beaten=RAID.filter(x=>total>=x).length,i=Math.min(beaten,RAID.length-1),lo=i?RAID[i-1]:0;
-  return {key:mon+"|"+gk,total,beaten,all:beaten===RAID.length,stage:i+1,name:RAID_NAMES[i],hp:RAID[i]-lo,hit:Math.min(RAID[i]-lo,total-lo),rows}}
+/* ---- raid groups. The leader's document holds the group (name, invites, current fight); everyone else only says "I'm in group X" in their own. ---- */
+function groups(cards,acts){const by=Object.fromEntries(cards.map(c=>[c.id,c]));return Object.entries(acts).filter(([u,a])=>a.group&&by[u]).map(([u,a])=>{const key=u+"|"+a.group.id;
+  const members=[by[u],...cards.filter(c=>c.id!==u&&acts[c.id]&&acts[c.id].raid.k===key&&!a.group.out[c.id]&&(a.group.open||a.group.invites[c.id])).sort((x,y)=>acts[x.id].raid.t-acts[y.id].raid.t)].slice(0,GROUP_MAX);
+  return {...a.group,key,lead:u,leader:by[u],members}})}
+function myGroup(me,cards,acts){return groups(cards,acts).find(g=>g.members.some(m=>m.id===me))||null}
+function groupInvites(me,cards,acts){return groups(cards,acts).filter(g=>g.lead!==me&&g.invites[me]&&!g.out[me]&&!g.members.some(m=>m.id===me)&&g.members.length<GROUP_MAX)}
+/* One fight. The fighters are fixed when it starts, so the boss's health never changes midway.
+   Training on the same day is what makes a group strong: 2+ fighters = x1.25, the whole group = x1.5.
+   The boss only falls if at least half the group (and never fewer than 2) landed a hit. */
+function fight(f,cards,today){const by=Object.fromEntries(cards.map(c=>[c.id,c])),B=BOSSES[f.boss],hp=B.hp*f.who.length,end=shift(f.d,6),need=Math.max(2,Math.ceil(f.who.length/2));
+  const dmg=Object.fromEntries(f.who.map(u=>[u,0])),days=[];let total=0,won="";
+  for(let i=0;i<7;i++){const d=shift(f.d,i),hit=f.who.filter(u=>by[u]&&by[u].days[d]&&by[u].days[d].x>0),m=hit.length===f.who.length?1.5:hit.length>1?1.25:1;
+    for(const u of hit){const x=Math.round(by[u].days[d].x*m);dmg[u]+=x;total+=x}
+    days.push({d,n:hit.length,m,future:d>today});if(!won&&total>=hp&&f.who.filter(u=>dmg[u]>0).length>=need)won=d}
+  const hitters=f.who.filter(u=>dmg[u]>0).length;
+  return {...f,...B,hp,end,need,hitters,total,left:Math.max(0,hp-total),dmg,days,won,st:won?"won":today>end?"lost":"on",daysLeft:Math.max(0,Math.round((utc(end)-utc(today))/864e5)+1),rows:f.who.map(u=>({id:u,c:by[u]||null,n:dmg[u]})).sort((a,b)=>b.n-a.n)}}
+/* highest boss a group may pick: one past the best it has beaten */
+function unlocked(g,cards,today){const now=g.fight&&fight(g.fight,cards,today).won?g.fight.boss+1:0;return Math.min(BOSSES.length-1,Math.max(g.best,now))}
 function duelState(d,ans,a,b,today){if(!ans)return {st:"wait"};if(ans.a!=="yes"||!ans.d)return {st:"no"};const end=shift(ans.d,6);
   const pa=sum(a,ans.d,end,d.m),pb=sum(b,ans.d,end,d.m),over=today>end;
   return {st:over?"over":"on",start:ans.d,end,pa,pb,left:over?0:Math.round((utc(end)-utc(today))/864e5)+1,win:pa===pb?"":pa>pb?a.id:b.id}}
@@ -107,12 +124,17 @@ function inbox(me,cards,acts){const by=Object.fromEntries(cards.map(c=>[c.id,c])
     for(const m of a.talk)if(mine(m.on)&&post(m.on))add("talk",m.t,`on your ${post(m.on)}: “${m.x}”`,"feed");
     for(const [k,t] of Object.entries(a.joins))if(mine(k)&&plan(k))add("join",t,`is in for ${plan(k)}`,"gym");
     for(const d of a.duels)if(d.to===me)add("duel",d.t,`challenged you: ${metricName(d.m)}, 7 days`,"duels");
+    const G=a.group;if(G&&G.invites[me]&&!G.out[me])add("raid",G.invites[me],`invited you to the raid group ${G.name}`,"raid");
+    if(G&&G.fight&&G.fight.who.includes(me))add("raid",G.fight.t,`started a raid on ${BOSSES[G.fight.boss].name}`,"raid");
+    if(acts[me]&&acts[me].group&&a.raid.k===me+"|"+acts[me].group.id)add("raid",a.raid.t,"joined your raid group","raid");
     for(const [k,v] of Object.entries(a.answers))if(mine(k))add("duel",v.t,v.a==="yes"?"accepted your duel":"declined your duel","duels")}
   return out.sort((a,b)=>b.t-a.t).slice(0,40)}
 
 /* ---------- bonus XP, kept in my private document ---------- */
 function crewXP(soc){const s=obj(soc),out=[];
-  for(const v of Object.values(obj(s.claims)))if(isDay(obj(v).d)&&+v.n>0)out.push({d:v.d,x:RAID_XP*int(v.n,0,RAID.length),t:"Gym raid"+(str(v.g,40)?" · "+str(v.g,40):"")});
+  /* claims: rewards from the first v2, when raids belonged to a whole gym */
+  for(const v of Object.values(obj(s.claims)))if(isDay(obj(v).d)&&+v.n>0)out.push({d:v.d,x:50*int(v.n,0,5),t:"Gym raid"+(str(v.g,40)?" · "+str(v.g,40):"")});
+  for(const v of Object.values(obj(s.raids)))if(isDay(obj(v).d)&&BOSSES[v.b])out.push({d:v.d,x:BOSSES[v.b].xp,t:"Raid boss defeated: "+BOSSES[v.b].name});
   for(const v of Object.values(obj(s.buddy)))if(isDay(obj(v).d))out.push({d:v.d,x:BUDDY_XP,t:"Trained with "+(str(v.n,20)||"a buddy")});return out}
 
-export {BOARDS,BUDDY_XP,KEEP_DAYS,LIVE_MS,METRICS,RAID,RAID_MIN,RAID_XP,REACTS,ago,atGym,blankActs,cleanActs,cleanCard,crewXP,duelsFor,feed,gymDirectory,gymKey,inbox,isLive,metricName,monday,plansOpen,pruneActs,raid,rankings,reactionsOn,shift,str,sum,talkOn};
+export {BOARDS,BOSSES,BUDDY_XP,GROUP_MAX,KEEP_DAYS,LIVE_MS,METRICS,REACTS,ago,atGym,blankActs,cleanActs,cleanCard,crewXP,duelsFor,feed,fight,groupInvites,groups,gymDirectory,gymKey,inbox,isLive,metricName,monday,myGroup,plansOpen,pruneActs,rankings,reactionsOn,shift,str,sum,talkOn,unlocked};

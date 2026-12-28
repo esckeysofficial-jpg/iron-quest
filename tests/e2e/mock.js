@@ -15,5 +15,10 @@ const db={doc:p=>({get:async()=>snapDoc(p),set:async d=>{own(p);store=load();sto
   delete:async()=>{own(p);store=load();delete store[p];persist();setTimeout(()=>fire(p),5)},onSnapshot:(cb)=>{(docL[p]=docL[p]||[]).push(cb);setTimeout(()=>cb(snapDoc(p)),10);return ()=>{}}}),
   collection:c=>({onSnapshot:(cb)=>{(colL[c]=colL[c]||[]).push(cb);setTimeout(()=>cb(snapCol(c)),10);return ()=>{}}})};
 const user={id:async()=>UID,me:async()=>({name:"Tester"}),can:async()=>true};
-window.claude={use:async n=>n==="db"?db:n==="user"?user:null,signOut:()=>{}};
+// live room between tabs, over a BroadcastChannel
+const bc=new BroadcastChannel("room"),me=Math.random().toString(36).slice(2),P={[me]:{peer:me,by:UID,isMe:true,sameTab:true,kind:"viewer",guest:false,presence:{},updatedAt:Date.now()}};let pl=[];const tell=()=>pl.forEach(f=>f({peers:Object.values(P)}));const send=()=>bc.postMessage({peer:me,by:UID,presence:P[me].presence});
+bc.onmessage=e=>{const m=e.data;if(m.bye)delete P[m.peer];else{const fresh=!P[m.peer];P[m.peer]={peer:m.peer,by:m.by,isMe:m.by===UID,sameTab:false,kind:"viewer",guest:false,presence:m.presence,updatedAt:Date.now()};if(fresh)send()}tell()};addEventListener("pagehide",()=>bc.postMessage({peer:me,bye:1}));
+const room={presence:async p=>{const n={...P[me].presence,...p};for(const k in n)if(n[k]===null)delete n[k];P[me]={...P[me],presence:n};send();tell()},onPeers:f=>{pl.push(f);send();setTimeout(tell,5);return ()=>{}}};
+window.claude={use:async n=>n==="db"?db:n==="user"?user:n==="room"?room:null,signOut:()=>{}};
+window.__roomMe=()=>P[me].presence;
 window.__store=()=>store;})();

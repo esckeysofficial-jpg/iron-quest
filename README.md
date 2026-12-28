@@ -4,15 +4,17 @@ Gym and food tracker with a pixel-art hero, boss goals, an AI coach and a social
 
 ## Crew (v2)
 
-- `js/social/core.js`: the rules (gym matching, who is live, rankings, raids, duels, inbox). Pure and unit-tested.
+- `js/social/core.js`: the rules (gym matching, who is live, rankings, raid groups, duels, inbox). Pure and unit-tested.
 - `js/social/crew.js`: state and actions. `crew/<id>` is a player's public card, rebuilt from their own log; `crewacts/<id>` is what they did towards others; `data/users/<id>/social` holds private settings.
 - `js/social/demo.js`: made-up players, only in the test app (`<meta name="iq:test">`).
+- `js/social/map.js` and `js/views/world.js`: the shared world, one map where every hero is always visible. Who is online, where they walk and emotes go over the `room` capability (`{on:1,p:[x,y],e:{k,t}}`, one update per tap, nothing on a timer). The last place is saved in `crewacts/<id>.pos` four seconds after walking; world chat is stored as comments on the key `world`.
+- Raid groups need no collection of their own: the leader's `crewacts` document holds the group and the fight (`group`), each member says which group they are in (`raid`), and damage is worked out from everyone's public card.
 - Crew needs these `db` rules on the artifact, so players can read each other but only write their own documents:
 
 ```json
 {"db":{"rules":[
   {"path":"crew","read":"interact","write":"owner"},{"path":"crew/{self}","read":"interact","write":"interact"},
-  {"path":"crewacts","read":"interact","write":"owner"},{"path":"crewacts/{self}","read":"interact","write":"interact"}]}}
+  {"path":"crewacts","read":"interact","write":"owner"},{"path":"crewacts/{self}","read":"interact","write":"interact"}]},"room":{}}
 ```
 
 Nothing is shared until a player joins. Bodyweight, food, photos, notes and coach chat are never put on the card.
@@ -21,7 +23,7 @@ Nothing is shared until a player joins. Bodyweight, food, photos, notes and coac
 
 Anyone can sign up and everyone shares one world. It is the same app in `js/`, with `window.claude` supplied by Firebase instead of claude.ai.
 
-- `web/platform.js`: the `db` and `user` objects on Firestore, the capped queries behind "everyone", and who is online (Realtime Database).
+- `web/platform.js`: the `db` and `user` objects on Firestore, the capped queries behind "everyone" (the 60 most recently active players, plus 60 from your gyms, plus anyone linked to you or your raid group), and the live room (Realtime Database).
 - `web/account.js`: sign-up, email confirmation, the 16+ and privacy step, account deletion.
 - `web/build.mjs`: copies the app and adds the above into `web/dist`. `js/core/site.js` tells the app which of the two it is running in.
 - `firestore.rules`, `database.rules.json`: who may read and write what. Players must have a confirmed email.
