@@ -8,6 +8,7 @@ import {fitSessionToGym,isoShift,logSet,savePlan,session,sessionKeys,sessionOrBl
 import {render} from "../views/render.js";
 import {flushChanges,planEntry,reportRows,stallInfo} from "../game/targets.js";
 import {go} from "../views/bind.js";
+import {askGym,needsGym,setGym} from "../views/gym-ask.js";
 import {getTools,rules,stateText} from "./prompt.js";
 import {setProblem} from "../game/validate.js";
 
@@ -48,7 +49,7 @@ ${stateText()}
 FULL PLAN:
 ${dayList().map(d=>`${d}: `+planList(d).map(p=>`${p.key}${p.gyms&&p.gyms.length?" [only at: "+p.gyms.join(", ")+"]":""} ${p.sets||"?"} sets, target ${p.target||"-"}${p.gymTargets&&Object.keys(p.gymTargets).length?" [this target is for the main gym; other gyms: "+Object.entries(p.gymTargets).map(([g,t])=>g+" = "+t).join(" | ")+"]":""}`).join("; ")+((S.plan.dayNotes||{})[d]?` (note: ${S.plan.dayNotes[d]})`:"")).join("\n")}
 
-${extra.note?extra.note+"\n\n":""}MESSAGE: ${text||"(photo of food)"}`}],{cache:false,modelTier:(extra.tier==="quick"?"default":"complex"),tools:tools.slice(0,AI.tools||tools.length),...(photo&&AI.images?{images:[photo]}:{}),onText:({text})=>{bubble.t=text;if(extra.hook)extra.hook(text,false);const el=$("live");if(el)el.innerHTML=md(text)}});bubble.t=r.text;if(extra.hook)extra.hook(r.text,true)}
+${extra.note?extra.note+"\n\n":""}MESSAGE: ${text||"(photo of food)"}`}],{cache:false,modelTier:(extra.tier==="quick"?"default":"complex"),tools:tools.slice(0,AI.tools||tools.length),...(photo&&AI.images?{images:photo}:{}),onText:({text})=>{bubble.t=text;if(extra.hook)extra.hook(text,false);const el=$("live");if(el)el.innerHTML=md(text)}});bubble.t=r.text;if(extra.hook)extra.hook(r.text,true)}
   catch(e){bubble.t=(e&&e.text)||"Couldn't answer right now. Try again, or send it in your Claude chat.";if(extra.hook)extra.hook(bubble.t,false)}
   finally{delete bubble.live;AI.busy=false;renderMsgs();coachChrome();persistChat()}}
 function weeklyCheck(){if(S._wk||!AI.fn||AI.busy||!S.profile||!S.plan||S.editing||S.checkin)return;const p=S.plan;const last=p.lastAutoReview||p.blockStart||"";
@@ -71,11 +72,11 @@ function coachChrome(){
   const q=$("quick");q.innerHTML=chips.map(c=>`<button type="button" data-chip="${esc(c)}">${esc(c)}</button>`).join("");q.hidden=!chips.length;
   q.querySelectorAll("[data-chip]").forEach(b=>b.onclick=()=>send(b.dataset.chip))}
 document.addEventListener("change",ev=>{const t=ev.target;if(!t)return;
-  if(t.id==="gym-sel"){S.gym=t.value;try{localStorage.setItem("iq_gym",S.gym)}catch(_){}render()}
-  if(t.id==="gym-cur"){const s=session();if(!s)return;const c=clone(s);c.gym=t.value;fitSessionToGym(c,t.value);S.gym=t.value;try{localStorage.setItem("iq_gym",S.gym)}catch(_){}S.draft={};writeSession(c);render();toast("GYM: "+t.value.toUpperCase())}});
+  if(t.id==="gym-cur"){const s=session();if(!s)return;const c=clone(s);c.gym=t.value;fitSessionToGym(c,t.value);setGym(t.value);S.draft={};writeSession(c);render();toast("GYM: "+t.value.toUpperCase())}});
 $("chat-form").onsubmit=e=>{e.preventDefault();const v=$("chat-in").value;$("chat-in").value="";send(v)};
 $("stop").onclick=()=>AI.ctl&&AI.ctl.abort();
-$("photo").onchange=e=>{const f=e.target.files&&e.target.files[0];S.photo=f||null;$("photo-chip").hidden=!f;$("photo-name").textContent=f?"Photo attached: "+f.name:"";e.target.value=""};
+/* several photos per message (labels, plates): they all go to the coach together */
+$("photo").onchange=e=>{const add=[...(e.target.files||[])];const max=AI.maxImages||5;const all=(S.photo||[]).concat(add);S.photo=all.slice(0,max);if(all.length>max)toast(`ONLY ${max} PHOTOS PER MESSAGE · ${all.length-max} NOT ADDED`);const n=S.photo.length;$("photo-chip").hidden=!n;$("photo-name").textContent=n?(n>1?n+" photos attached":"Photo attached: "+S.photo[0].name):"";e.target.value=""};
 $("photo-x").onclick=()=>{S.photo=null;$("photo-chip").hidden=true};
 
 function parseSet(t){t=t.trim().toLowerCase().replace(",",".");let rir=null;
@@ -85,13 +86,15 @@ function parseSet(t){t=t.trim().toLowerCase().replace(",",".");let rir=null;
   m=t.match(/^(\d{1,3}(?:\.\d+)?)\s*(?:kg)?\s*(?:[x×*]|\s)\s*(\d{1,3})$/);if(m)return {w:+m[1],r:+m[2],rir};return null}
 function parseStart(t){t=t.trim().toLowerCase().replace(/!+$/,"");if(t.split(/\s+/).length>4||!/^[a-z0-9 ]+$/.test(t))return null;return normDay(t)}
 
-async function send(raw){
-  const text=String(raw||"").trim();const photo=S.photo;if(!text&&!photo)return;
+async function send(raw,gymPicked){
+  const text=String(raw||"").trim();const photo=S.photo&&S.photo.length?S.photo:null;if(!text&&!photo)return;
   /* sets (x8, 60x8, chips) are logged even while the coach is still answering: its reply is queued after the current one */
   if(AI.busy&&!(!photo&&S.tab==="train"&&session()&&S.active&&parseSet(text))){toast("COACH IS THINKING…");return}
-  pushMsg("u",text||"📷 photo");S.photo=null;$("photo-chip").hidden=true;
   const day=!photo&&parseStart(text);
-  if(day){const existed=!!S.workouts[sid(today(),day)];startSession(day);
+  if(day&&!gymPicked&&needsGym(day,today())){askGym(day,()=>send(raw,true));return}
+  pushMsg("u",text||(photo&&photo.length>1?`📷 ${photo.length} photos`:"📷 photo"));S.photo=null;$("photo-chip").hidden=true;
+  if(day){const ex0=S.workouts[sid(today(),day)];if(ex0&&ex0.finished){S.date=today();S.day=day;S.tab="train";render();pushMsg("a",`${day} is already finished today, so I left it closed. To log more sets, tap RESUME WORKOUT on the card.`);return persistChat()}
+    const existed=!!ex0;startSession(day);
     if(AI.fn)return askAI(text,`[App ${existed?"reopened":"started"} the ${day} session for today. He sees every exercise and target on the cards, so do NOT list them. In 2-4 lines: the one or two things that matter most today and why (a weight jump that is due, a stall to break, fatigue or food to watch), then the first set to do.]`,"quick");
     if(AI.mirror&&AI.saved)return logOnly(text,null,{tier:"quick",note:`[App ${existed?"reopened":"started"} the ${day} session. Short plain text, do NOT list the exercises (he sees the cards): the one or two things that matter most today and why, then the first set to do. Max 8 lines.]`});
     if(AI.mirror){note(`${day} loaded. First up: ${sessionKeys()[0]||"-"}. Log sets here or in your Claude chat.`);return persistChat()}
@@ -174,7 +177,7 @@ async function _askAI(userText,note,tier,photo,hook){
   if(AI.tools){const ORDER=["log_set","log_food","manage","log_meal_template","get_food_log","update_target","save_memory","copy_food","get_workouts","replace_exercise","edit_set","set_active","start_session","log_body","save_meal_template","set_nutrition","set_rest","set_coach_note","supplements","get_history","add_exercise","remove_exercise","get_chat"];
     const tl=getTools().sort((a,b)=>{const x=ORDER.indexOf(a.name),y=ORDER.indexOf(b.name);return (x<0?99:x)-(y<0?99:y)});opts.tools=tl.slice(0,AI.tools).map(t=>({...t,execute:async x=>{const out=await t.execute(x);ran.push(t.name);return out}}))}
   const ran=[];
-  if(photo&&AI.images)opts.images=[photo];
+  if(photo&&AI.images)opts.images=photo;
   const dedupe=t=>{const seen=new Set();return String(t||"").split(/\n{2,}/).filter(p=>{const k=p.trim().toLowerCase().replace(/[^a-z0-9]+/g," ").trim();if(!k)return false;if(seen.has(k))return false;seen.add(k);return true}).join("\n\n")};
   try{let r=null,lastErr=null;
     for(let attempt=0;attempt<3&&!r;attempt++){try{r=await AI.fn(turns,opts)}catch(err){lastErr=err;const c=err&&err.code;const transient=!c||!["cancelled","rate_limited","session_expired","image_rejected","refused","not_granted","sampling_disabled","not_declared","capability_disabled","capability_removed","tools_unavailable"].includes(c);

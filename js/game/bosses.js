@@ -30,7 +30,8 @@ function bossState(b){
   for(const r of hist)for(const x of work(r.sets)){const hit=b.e1?(b.goal.w?e1rm(x)>=e1rm(b.goal)-0.01:x.r>=b.goal.r):((+x.w||0)>=b.goal.w&&x.r>=b.goal.r);if(hit&&!done)done=r.date;
     const v=b.goal.w?e1rm(x)*(Math.abs((+x.w||0)-b.goal.w)<0.01||!b.goal.w?1:1):x.r;if(best==null||v>best)best=v}
   const sv=b.goal.w?e1rm({w:b.start.w,r:b.start.r}):b.start.r,gv=b.goal.w?e1rm(b.goal):b.goal.r;
-  const frac=done?1:best==null?0:Math.max(0,Math.min(0.99,(best-sv)/(gv-sv)));
+  /* a goal can be a heavier weight for fewer reps than the start, so its estimated max may not be above the start's: then measure progress by the weight lifted for the goal reps */
+  let frac;if(done)frac=1;else if(best==null)frac=0;else if(gv>sv+0.01)frac=Math.max(0,Math.min(0.99,(best-sv)/(gv-sv)));else{const bw=Math.max(+b.start.w||0,...hist.flatMap(r=>work(r.sets)).filter(x=>x.r>=b.goal.r).map(x=>+x.w||0));frac=b.goal.w>b.start.w?Math.max(0,Math.min(0.99,(bw-b.start.w)/(b.goal.w-b.start.w))):0}
   return {frac,done,cur:best==null?"no attempt yet":(b.goal.w?best.toFixed(1)+" kg e1RM":best+" reps")}}
 function bossOptions(){const p=S.plan||{};const seed=(p.bossesBeaten||[]).length;const planKeys=dayList().flatMap(d=>planList(d).map(x=>x.key));
   const keys=[...new Set(planKeys)].filter(k=>history(k).length);const used=new Set();const out=[];

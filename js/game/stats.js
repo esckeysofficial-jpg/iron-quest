@@ -44,8 +44,10 @@ function gymManager(){const m=mainGym();return `<details class="small" id="gym-m
   <span class="small muted" style="grid-column:1/-1">Machines keep their own weight per gym. Renaming updates past workouts too; removing a gym keeps its history.</span></div></details>`}
 function curGym(){if(S._gymFor&&S._gymFor.gym)return S._gymFor.gym;if(S._inCurGym)return selGym();S._inCurGym=true;try{const s=S.workouts&&S.day?S.workouts[sid(S.date,S.day)]:null;if(s&&s.gym)return s.gym}catch(_){}finally{S._inCurGym=false}return selGym()}
 function isMachine(k){return !/barbell|bench press|squat|deadlift|romanian|\bdb\b|dumbbell|\(kg each\)|pull-?up|chin-?up|\bdips?\b|bodyweight|treadmill|walk/i.test(String(k||""))}
-function gymT(p,k,g){k=k||p.key;g=g||curGym();return gymTraw(p,k,g)}
-function gymTraw(p,k,g){if(!isMachine(k)||g===mainGym())return p.target||"";const gt=p.gymTargets&&p.gymTargets[g];if(gt)return gt;
+function gymT(p,k,g,raw){k=k||p.key;g=g||curGym();return gymTraw(p,k,g,raw)}
+/* a machine never done at the main gym but done elsewhere: the main target's weight came from another gym's machine, so find the weight here instead */
+function foreignOnly(k){const m=mainGym();let here=false,there=false;for(const w of Object.values(S.workouts||{})){const ex=(w.exercises||[]).find(e=>e.key===k);if(!ex||!(ex.sets||[]).some(s=>!s.wu))continue;if((w.gym||m)===m)here=true;else there=true;if(here)return false}return there}
+function gymTraw(p,k,g,raw){if(!isMachine(k))return p.target||"";if(g===mainGym()){if(!raw&&p.target&&/\d\s*kg/i.test(p.target)&&!/find your (working )?weight/i.test(p.target)&&foreignOnly(k))return `First time on this machine at ${g}: find your working weight on set 1 (about 2 reps in reserve), then do the planned sets. Other gyms' machines load differently.`;return p.target||""}const gt=p.gymTargets&&p.gymTargets[g];if(gt)return gt;
   return p.target?`First time at ${g}: find your working weight on set 1 (about 2 reps in reserve), then do the planned sets. It is saved as this gym's weight.`:""}
 function setT(p,k,g,val){if(!isMachine(k)||g===mainGym()){p.target=val;return}p.gymTargets=p.gymTargets||{};p.gymTargets[g]=val}
 function bumpT(t,inc){t=String(t);const m=workWeightMatch(t);return m?t.slice(0,m.index)+wtxt(Math.round((m.w+inc)*100)/100)+" kg"+t.slice(m.index+m.length):t}

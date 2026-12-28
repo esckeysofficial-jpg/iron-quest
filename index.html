@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>:root{color-scheme:dark}body{margin:0;background:#1a1330;color:#f6eed8}img{max-width:100%}</style>
-<title>Iron Quest</title>
+<title>Iron Quest (test)</title>
 <meta name="claude:search" content="A pixel-art RPG gym tracker: log workouts, food and bodyweight, level up a hero and beat bosses built from your lifting goals. Includes an AI coach chat, rest timer, progress charts and a meal log. Dark retro game look.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,7 +17,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>IRON QUEST</h1>
+    <h1>IRON QUEST <span style="color:#ff6b6b">TEST</span></h1>
     <span class="sync" id="sync">Connecting…</span>
   </header>
   <main>
@@ -27,7 +27,7 @@
       <div class="photo-chip" id="photo-chip" hidden><span id="photo-name"></span><button id="photo-x" aria-label="Remove photo">×</button></div>
       <div class="quick" id="quick"></div>
       <form class="chat-row" id="chat-form" autocomplete="off">
-        <label class="pic" id="pic" hidden>PHOTO<input type="file" id="photo" accept="image/*"></label>
+        <label class="pic" id="pic" hidden>PHOTO<input type="file" id="photo" accept="image/*" multiple></label>
         <input type="text" id="chat-in" aria-label="Message your coach" enterkeyhint="send">
         <button class="btn small" id="send" type="submit">SEND</button>
         <button class="btn small alt" id="stop" type="button" hidden>STOP</button>
