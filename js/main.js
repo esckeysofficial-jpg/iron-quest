@@ -24,7 +24,7 @@ import {$,AI,S} from "./core/state.js";
 import {P,clone,sid,today} from "./core/util.js";
 import {render,renderSoft} from "./views/render.js";
 import {queueCatchUp} from "./game/targets.js";
-import {publishSoon,subscribe} from "./social/crew.js";
+import {publishSoon,subscribe,useRoom} from "./social/crew.js";
 import "./views/crew.js";
 import {applyCoachMode,coachChrome,renderMsgs} from "./coach/chat.js";
 
@@ -42,6 +42,7 @@ async function boot(){
   if(!db||!uid){$("sync").textContent=db?"Not signed in":"Offline";render();return}
   S.db=db;S.uid=uid;$("sync").textContent="Synced";render();
   try{const me=await user.me();S.who=(me&&me.name)||"";}catch(e){}
+  try{S.owner=await user.isOwner()}catch(e){}
   try{const cw=await user.can("data.write");if(cw===false)S.writeDenied=true}catch(e){}
   // Ask the server first, so a new phone/browser never mistakes "not loaded yet" for "no player"
   let first=null;for(let i=0;i<3&&!first;i++){try{first=await db.doc(P("profile")).get()}catch(e){await new Promise(r=>setTimeout(r,800))}}
@@ -53,6 +54,7 @@ async function boot(){
   coll("workouts");coll("meals");coll("body");coll("briefings");
   db.doc(P("memory")).onSnapshot(d=>{S.memory=d.exists?String(d.data().text||""):"";},()=>{});
   db.doc(P("shop")).onSnapshot(d=>{S.shop=d.exists?clone(d.data()):null;S.got.shop=true;publishSoon();renderSoft()},()=>{});
+  c.use("room").then(useRoom).catch(()=>{});
   db.doc(P("social")).onSnapshot(d=>{if(!d.exists&&d.metadata&&d.metadata.fromCache)return;S.social=d.exists?clone(d.data()):null;S.got.social=true;subscribe();renderSoft()},()=>{});
   db.doc(P("supps")).onSnapshot(d=>{S.supps=d.exists&&Array.isArray(d.data().list)?clone(d.data().list):[];renderSoft()},()=>{});
   db.doc(P("recipes")).onSnapshot(d=>{S.recipes=d.exists&&Array.isArray(d.data().list)?clone(d.data().list):[];renderSoft()},()=>{});
