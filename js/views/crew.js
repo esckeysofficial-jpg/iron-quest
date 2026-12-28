@@ -1,5 +1,6 @@
 // CREW tab, the gym floor shown when a workout starts, player cards, feed, rankings, duels and the inbox
 import {$,S} from "../core/state.js";
+import {SITE} from "../core/site.js";
 import {esc,fmtDate,toast,today} from "../core/util.js";
 import {dayList} from "../game/plan.js";
 import {addGym,gymList,gymName,mainGym,selGym} from "../game/stats.js";
@@ -9,7 +10,7 @@ import {gymBackdrop} from "../game/hero-art.js";
 import {session} from "../game/log.js";
 import {render,renderSoft} from "./render.js";
 import {BOARDS,BUDDY_XP,METRICS,RAID,RAID_MIN,RAID_XP,REACTS,ago,atGym,duelsFor,feed,gymDirectory,gymKey,isLive,metricName,monday,plansOpen,raid,rankings,reactionsOn,shift,sum,talkOn} from "../social/core.js";
-import {TEST,addPlan,answerDuel,challenge,claimRaid,comment,crewActs,crewCards,crewInbox,demoOn,dropDuel,dropPlan,fivedRecently,highFive,isMe,join,joinPlan,joined,leave,mute,myGyms,myLive,onRefresh,publishSoon,raidClaim,react,saveSocial,share,toggleSpot,uncomment,unread} from "../social/crew.js";
+import {TEST,addPlan,answerDuel,challenge,claimRaid,comment,crewActs,crewCards,crewInbox,demoOn,dropDuel,dropPlan,fivedRecently,highFive,isMe,isOnline,join,joinPlan,joined,leave,mute,myGyms,myLive,onRefresh,publishSoon,raidClaim,react,report,saveSocial,share,toggleSpot,uncomment,unread} from "../social/crew.js";
 
 const VIEWS=[["gym","Gym"],["feed","Feed"],["ranks","Ranks"],["duels","Duels"],["inbox","Inbox"]];
 const RANK_COL={ROOKIE:"#c9c3dd",LIFTER:"#6be38b",WARRIOR:"#5ad1ff",CHAMPION:"#c07bff",TITAN:"#ff9b3d",LEGEND:"#ffcf4a"};
@@ -17,8 +18,10 @@ const n=v=>Math.round(v).toLocaleString("en-US");
 const btn=(a,label,data,cls)=>`<button type="button" class="btn small ${cls??"alt"}" data-crew="${a}"${Object.entries(data||{}).map(([k,v])=>` data-${k}="${esc(v)}"`).join("")}>${label}</button>`;
 const lv=c=>`<span class="lv" style="border-color:${RANK_COL[c.rank]||"#c9c3dd"}">LV ${c.lvl}</span>`;
 const demo=c=>c.demo?` <span class="demo">DEMO</span>`:"";
-const nm=c=>`<b>${isMe(c.id)?"You":esc(c.name)}</b>${demo(c)}`;
+const nm=c=>`<b>${isMe(c.id)?"You":esc(c.name)}</b>${isOnline(c)?` <span class="on-dot" role="img" aria-label="online"></span>`:""}${demo(c)}`;
 const face=(c,cls)=>`<canvas class="face ${cls||""}" width="64" height="96" data-hero="${esc(c.id)}" aria-hidden="true"></canvas>`;
+/* a player can hide their gym; then nothing is said about the place */
+const atG=c=>c.live.gym?" at "+esc(c.live.gym):"";
 const names=L=>L.map(c=>isMe(c.id)?"you":c.name).join(", ");
 const gkNow=()=>S.crewGym||gymKey((session()||{}).gym||selGym());
 /* gyms to choose from: mine first, then every other place the crew uses */
@@ -41,7 +44,7 @@ function crewNow(){return `<div id="crew-now">${crewNowIn()}</div>`}
 function crewNowIn(){if(S.social===undefined)return "";
   if(!joined())return `<div class="pnl flat"><h2>TRAIN WITH OTHERS</h2><p class="small">See who is training at your gym right now, with their level and hero.</p><button type="button" class="btn small" data-crew="goto" data-v="gym">SEE HOW IT WORKS</button></div>`;
   const now=Date.now(),L=crewCards().filter(c=>!isMe(c.id)&&isLive(c,now));if(!L.length)return `<div class="pnl flat"><div class="row between"><span class="small muted">Nobody from your crew is training right now.</span>${btn("goto","CREW",{v:"gym"})}</div></div>`;
-  return `<div class="pnl flat"><h2>TRAINING NOW</h2><div class="list">${L.slice(0,6).map(c=>row(c,`${esc(c.live.day)} at ${esc(c.live.gym)} · ${ago(c.live.started,now).replace(" ago","")} in`)).join("")}</div></div>`}
+  return `<div class="pnl flat"><h2>TRAINING NOW</h2><div class="list">${L.slice(0,6).map(c=>row(c,`${esc(c.live.day)}${atG(c)} · ${ago(c.live.started,now).replace(" ago","")} in`)).join("")}</div></div>`}
 /* under the workout title: the floor of the gym this workout is at */
 function crewStrip(s){return joined()?`<div id="crew-strip">${crewStripIn(s)}</div>`:""}
 function crewStripIn(s){s=s||session();if(!s)return "";const cards=crewCards(),acts=crewActs(),gk=gymKey(s.gym||mainGym()),f=floor(gk,cards,acts,8);const others=f.g.live.filter(c=>!isMe(c.id)).length;const l=myLive();const spot=l&&acts[S.uid].spot===l.id;
@@ -70,7 +73,7 @@ function vGym(cards,acts){const now=Date.now(),t=today(),gk=gkNow(),name=(gymCho
   let h=`<div class="pnl"><div class="row between">${gymSelect(cards)}<span class="now ${nlive?"on":""}">${nlive?`● ${nlive} TRAINING NOW`:"QUIET RIGHT NOW"}</span></div>
     ${f.html||`<p class="empty">Nobody has trained here in the last two weeks. Be the first.</p>`}
     ${f.g.listed.filter(c=>!isMe(c.id)).length?`<span class="small muted">Also members: ${esc(names(f.g.listed.filter(c=>!isMe(c.id)).slice(0,8)))}</span>`:""}${raidBar(gk,cards,name)}</div>`;
-  if(away.length)h+=`<div class="pnl flat"><h2>AT OTHER GYMS</h2><div class="list">${away.map(c=>row(c,`${esc(c.live.day)} at ${esc(c.live.gym)}, ${c.live.sets} sets`,fiveBtn(c,acts))).join("")}</div></div>`;
+  if(away.length)h+=`<div class="pnl flat"><h2>TRAINING ELSEWHERE</h2><div class="list">${away.map(c=>row(c,`${esc(c.live.day)}${atG(c)}, ${c.live.sets} sets`,fiveBtn(c,acts))).join("")}</div></div>`;
   const pf=S.crewPlan;
   h+=`<div class="pnl flat"><div class="row between"><h2>TRAIN TOGETHER</h2>${pf?"":btn("planform","+ PLAN A SESSION",{},"")}</div>
     ${pf?`<form class="form" data-crewform="plan"><label class="field"><span class="label">Day</span><input type="date" id="pl-d" value="${esc(pf.d)}" min="${t}" max="${shift(t,14)}"></label><label class="field"><span class="label">Time</span><input type="time" id="pl-t" value="${esc(pf.time)}"></label>
@@ -78,8 +81,8 @@ function vGym(cards,acts){const now=Date.now(),t=today(),gk=gkNow(),name=(gymCho
       <label class="field full"><span class="label">Note (optional)</span><input id="pl-n" maxlength="100" value="${esc(pf.note)}" placeholder="Need a bench partner"></label><button class="btn small" type="submit">POST IT</button>${btn("planform","CANCEL",{v:"x"})}</form>`:""}
     ${plans.length?`<div class="list">${plans.map(p=>`<div class="plan"><div class="row between" style="flex-wrap:nowrap"><span><b>${p.d===t?"Today":p.d===shift(t,1)?"Tomorrow":fmtDate(p.d)} ${esc(p.time)}</b> · ${esc(p.day)}<br><span class="small muted">${esc(p.gym)}</span></span>${isMe(p.by)?btn("dropplan","CANCEL",{id:p.id}):btn("joinplan",acts[S.uid].joins[p.key]?"✔ I'M IN":"I'M IN",{key:p.key},acts[S.uid].joins[p.key]?"gold":"")}</div>
       ${p.note?`<span class="small">“${esc(p.note)}”</span>`:""}<span class="small muted">${isMe(p.by)?"Your plan":"By "+esc(p.c.name)}${demo(p.c)}${p.ins.length?` · in: ${esc(names(p.ins))}`:""}</span></div>`).join("")}</div>`:pf?"":`<p class="empty">No sessions planned. Post when you'll train and others can join.</p>`}</div>`;
-  const all=cards.filter(c=>!isMe(c.id)).sort((a,b)=>b.lvl-a.lvl);
-  return h+`<div class="pnl flat"><h2>EVERYONE (${all.length})</h2>${all.length?`<div class="list">${all.map(c=>row(c,esc(c.gyms.join(", ")||"No gym yet"),fiveBtn(c,acts))).join("")}</div>`:`<p class="empty">Nobody else has joined yet.</p>`}${invite()}</div>`}
+  const all=cards.filter(c=>!isMe(c.id)).sort((a,b)=>isOnline(b)-isOnline(a)||b.lvl-a.lvl);
+  return h+`<div class="pnl flat"><h2>EVERYONE (${all.length})</h2>${S.online?`<span class="small muted">${all.filter(isOnline).length} online now</span>`:""}${all.length?`<div class="list">${all.map(c=>row(c,esc(c.gyms.join(", ")||"No gym yet"),fiveBtn(c,acts))).join("")}</div>`:`<p class="empty">Nobody else has joined yet.</p>`}${invite()}</div>`}
 function fiveBtn(c,acts){return fivedRecently(c.id,acts)?`<span class="small muted" aria-label="High five sent">✋ sent</span>`:`<button type="button" class="five" data-crew="five" data-id="${esc(c.id)}" aria-label="High-five ${esc(c.name)}">✋</button>`}
 
 function vFeed(cards,acts){const by=Object.fromEntries(cards.map(c=>[c.id,c])),L=feed(cards,today());if(!L.length)return `<div class="pnl flat"><p class="empty">Nothing yet. Finished workouts, records, level-ups and boss wins show up here.</p></div>`;
@@ -110,14 +113,17 @@ function vDuels(cards,acts){const L=duelsFor(S.uid,cards,acts,today(),Date.now()
 function vInbox(cards,acts,box){const s=S.inboxSeen??((S.social||{}).seen||0);return `<div class="pnl flat"><h2>INBOX</h2>${box.length?`<div class="list">${box.map(i=>`<div class="p-row ${i.t>s?"new":""}">${face(i.c,"mini")}<button type="button" class="who" data-crew="${i.tab?"goto":"open"}" data-v="${i.tab}" data-id="${esc(i.c.id)}"><span><b>${esc(i.c.name)}</b>${demo(i.c)} ${esc(i.x)}</span><span class="small muted">${ago(i.t,Date.now())}</span></button></div>`).join("")}</div>`:`<p class="empty">High fives, reactions, comments and duel invites land here.</p>`}</div>`}
 
 /* ---------- join, invite, settings ---------- */
-const OPTS=[["live","Show when I'm training","Others see your gym, workout, set count and current exercise until you finish."],["feed","Post my workouts and wins","Finished workouts, records, level-ups and boss wins appear in the feed."],["lifts","Show my lifts","Best squat, bench and deadlift, record weights and total kg lifted."]];
-function optsHTML(sh){return `<div class="list">${OPTS.map(([k,l,d])=>`<label class="opt"><input type="checkbox" id="cs-${k}" data-crewopt="${k}" ${sh[k]?"checked":""}><span><b>${l}</b><br><span class="small muted">${d}</span></span></label>`).join("")}</div>`}
+const OPTS=[["live","Show when I'm training","Others see your workout, set count and current exercise until you finish."],["feed","Post my workouts and wins","Finished workouts, records, level-ups and boss wins appear in the feed."],["lifts","Show my lifts","Best squat, bench and deadlift, record weights and total kg lifted."]];
+/* asked with no answer filled in on the public site, because strangers can see it */
+const GYM_OPT=[[true,"Show my gym","People see which gym you train at and, during a workout, that you're there. You appear on that gym's floor and hit its raid boss."],[false,"Hide my gym","You're in the world with your hero and level, but nobody sees where. You don't take part in gym raids."]];
+function gymShare(sh){return `<div class="field" role="radiogroup" aria-label="Your gym"><span class="label">Can players you don't know see your gym?</span>${GYM_OPT.map(([v,l,d])=>`<label class="opt"><input type="radio" name="cs-gym" data-crewgym="${v}" ${sh.gym===v?"checked":""}><span><b>${l}</b><br><span class="small muted">${d}</span></span></label>`).join("")}</div>`}
+function optsHTML(sh){return gymShare(sh)+`<div class="list">${OPTS.map(([k,l,d])=>`<label class="opt"><input type="checkbox" id="cs-${k}" data-crewopt="${k}" ${sh[k]?"checked":""}><span><b>${l}</b><br><span class="small muted">${d}</span></span></label>`).join("")}</div>`}
 function gymPicks(sel){return `<div class="field"><span class="label">Where do you train?</span><div class="seg">${gymList().map((g,i)=>`<button type="button" data-crew="mygym" data-v="${i}" aria-pressed="${sel.includes(g)}">${esc(g)}</button>`).join("")}</div><form class="add" data-crewform="gym"><input id="cg-new" list="crew-gyms" maxlength="40" placeholder="Another gym" aria-label="Add a gym"><button class="btn small alt" type="submit">ADD</button></form></div>`}
-const NEVER=`<p class="small muted">Never shared: bodyweight, waist, food, photos, workout notes and coach chat. Your hero, level, streak, gyms and number of sets per day are always visible to people in the crew.</p>`;
-function joinPanel(){const j=S.crewJoin=S.crewJoin||{share:{...share()},gyms:myGyms()};
-  return `<div class="pnl join"><canvas class="scene" id="join-cv" width="160" height="112" aria-label="Your hero in the gym"></canvas><h2>TRAIN WITH YOUR CREW</h2><p>Start a workout and see who else is at your gym, with their hero and level. High-five them, race them for the week, and beat the gym's raid boss together.</p>
-    ${gymPicks(j.gyms)}${optsHTML(j.share)}${NEVER}<button type="button" class="btn" data-crew="join">JOIN THE CREW</button><span class="small muted">Nobody sees anything until you tap this. You can leave any time.</span></div>`}
-function invite(){return `<details class="small" ${S.inviteOpen?"open":""} id="crew-invite"><summary>Invite someone</summary><p style="margin:8px 0">The app owner opens <b>Share</b> at the top of this page and adds the person's email as <b>Editor</b>. They sign in to claude.ai, open the link, create a hero and join the crew.</p>${btn("copy","COPY APP LINK",{})}</details>`}
+const NEVER=`<p class="small muted">Never shared: bodyweight, waist, food, photos, workout notes and coach chat. Your hero, level, streak and number of sets per day are always visible to people in the crew.</p>`;
+function joinPanel(){const j=S.crewJoin=S.crewJoin||{share:{...share()},gyms:myGyms().length||!SITE?myGyms():gymList().slice(0,1)};
+  return `<div class="pnl join"><canvas class="scene" id="join-cv" width="160" height="112" aria-label="Your hero in the gym"></canvas><h2>${SITE?"ENTER THE WORLD":"TRAIN WITH YOUR CREW"}</h2><p>Start a workout and see who else is at your gym, with their hero and level. High-five them, race them for the week, and beat the gym's raid boss together.</p>
+    ${gymPicks(j.gyms)}${optsHTML(j.share)}${NEVER}<button type="button" class="btn" data-crew="join">${SITE?"JOIN THE WORLD":"JOIN THE CREW"}</button><span class="small muted">Nobody sees anything until you tap this. You can leave any time.</span></div>`}
+function invite(){if(SITE)return `<div class="small" id="crew-invite"><p style="margin:8px 0">Anyone can join. Send them the link and they make their own hero.</p>${btn("copy","COPY LINK",{})}</div>`;return `<details class="small" ${S.inviteOpen?"open":""} id="crew-invite"><summary>Invite someone</summary><p style="margin:8px 0">The app owner opens <b>Share</b> at the top of this page and adds the person's email as <b>Editor</b>. They sign in to claude.ai, open the link, create a hero and join the crew.</p>${btn("copy","COPY APP LINK",{})}</details>`}
 function vSettings(cards){const mutes=(S.social.mutes||[]);
   return `<div class="pnl flat"><h2>WHAT OTHERS SEE</h2>${optsHTML(share())}${gymPicks(myGyms())}${NEVER}${btn("open","SEE MY CARD",{id:S.uid})}</div>
     ${mutes.length?`<div class="pnl flat"><h2>HIDDEN PLAYERS</h2><div class="list">${mutes.map(id=>`<div class="item"><span>${esc((S.crew&&S.crew[id]&&S.crew[id].name)||id.replace("demo-",""))}</span>${btn("unmute","SHOW AGAIN",{id})}</div>`).join("")}</div></div>`:""}
@@ -135,12 +141,12 @@ function playerHTML(id){const cards=crewCards(),c=cards.find(x=>x.id===id);if(!c
   const shared=me?c.gyms.filter(g=>me.gyms.some(x=>gymKey(x)===gymKey(g))):[];const duel=duelsFor(S.uid,cards,acts,t,now).find(d=>d.st!=="over"&&(d.from===id||d.to===id));
   const lift=(l,k)=>{const a=c.lifts[k],b=me&&me.lifts?me.lifts[k]:0,m=Math.max(a,b,1);return `<div class="cmp"><span>${l}</span><div><div class="meter gold"><i style="width:${a/m*100}%"></i></div>${self||!b?"":`<div class="meter"><i style="width:${b/m*100}%"></i></div>`}</div><span><b>${a||"–"}</b>${self||!b?"":`<br><small>you ${b}</small>`}</span></div>`};
   return `<canvas class="scene" width="160" height="112" data-hero="${esc(id)}" aria-hidden="true"></canvas><div class="row between"><h2 id="sheet-h">${esc(c.name)}${demo(c)}</h2>${lv(c)}</div><span class="rank" style="color:${RANK_COL[c.rank]||""}">${esc(c.rank)} · ${esc(c.build)}</span>
-    ${isLive(c,now)?`<div class="note">Training now: <b>${esc(c.live.day)}</b> at ${esc(c.live.gym)}. ${c.live.sets} sets${c.live.ex?`, on ${esc(c.live.ex)}`:""}. Last seen ${ago(c.live.at,now)}.</div>`:""}
+    ${isLive(c,now)?`<div class="note">Training now: <b>${esc(c.live.day)}</b>${atG(c)}. ${c.live.sets} sets${c.live.ex?`, on ${esc(c.live.ex)}`:""}. Last seen ${ago(c.live.at,now)}.</div>`:""}
     <div class="sumrow three"><div><b>${sum(c,mon,t,"w")}</b><span>this week</span></div><div><b>${sum(c,mon,t,"s")}</b><span>sets</span></div><div><b>${c.streak}</b><span>week streak</span></div></div>
     ${c.gyms.length?`<span class="small">${esc(c.gyms.join(", "))}${!self&&shared.length?`<br><b style="color:var(--hp)">You share ${shared.length===1?"a gym":shared.length+" gyms"}</b>`:""}</span>`:""}
     ${c.lifts?`<div class="lifts"><span class="label">Best lifts, est. 1-rep max kg</span>${lift("Squat","squat")}${lift("Bench","bench")}${lift("Deadlift","deadlift")}</div>`:`<span class="small muted">Lifts are hidden.</span>`}
     ${c.gear.length?`<span class="small muted">Wearing: ${esc(c.gear.map(g=>item(g).name).join(", "))}</span>`:""}
-    ${self?`<span class="small muted">This is what others see.</span>`:`<div class="row">${fivedRecently(id,acts)?btn("","✋ SENT",{},"alt").replace("<button","<button disabled"):btn("five","✋ HIGH FIVE",{id},"")}${duel?btn("goto","⚔ SEE DUEL",{v:"duels"}):btn("duel","⚔ DUEL",{id})}${btn("mute",S.muteAsk===id?"TAP TO HIDE":"HIDE",{id})}</div>`}
+    ${self?`<span class="small muted">This is what others see.</span>`:`<div class="row">${fivedRecently(id,acts)?btn("","✋ SENT",{},"alt").replace("<button","<button disabled"):btn("five","✋ HIGH FIVE",{id},"")}${duel?btn("goto","⚔ SEE DUEL",{v:"duels"}):btn("duel","⚔ DUEL",{id})}${btn("mute",S.muteAsk===id?"TAP TO HIDE":"HIDE",{id})}${SITE?btn("report",S.reportAsk===id?"TAP TO REPORT":"REPORT",{id}):""}</div>`}
     <button type="button" class="btn alt" data-crew="close">CLOSE</button>`}
 function openPlayer(id){const h=playerHTML(id);if(h)sheet("p:"+id,h)}
 
@@ -170,13 +176,15 @@ const DO={view:b=>goCrew(b.dataset.v),goto:b=>goCrew(b.dataset.v),open:b=>openPl
   duel:b=>{if(challenge(b.dataset.id,S.duelM||"x")){toast("⚔ CHALLENGE SENT");goCrew("duels")}},answer:b=>answerDuel(b.dataset.key,b.dataset.v==="yes"),dropduel:b=>dropDuel(b.dataset.id,b.dataset.to),
   claim:b=>{claimRaid(b.dataset.gk,b.dataset.name);render();if($("sheet"))b.remove()},spot:()=>toggleSpot(),
   mute:b=>{const id=b.dataset.id;if(S.muteAsk!==id){S.muteAsk=id;reopen();return}S.muteAsk=null;closeSheet();mute(id,true);toast("HIDDEN. UNDO IN CREW SETTINGS")},unmute:b=>mute(b.dataset.id,false),
+  report:b=>{const id=b.dataset.id;if(S.reportAsk!==id){S.reportAsk=id;reopen();return}S.reportAsk=null;report(id);mute(id,true);closeSheet()},
   demo:()=>{const on=demoOn();saveSocial({demo:!on});S.demoActs=null;render()},
   mygym:b=>{const g=gymList()[+b.dataset.v];if(!g)return;const cur=joined()?myGyms():S.crewJoin.gyms;const next=cur.includes(g)?cur.filter(x=>x!==g):[...cur,g];if(joined()){saveSocial({gyms:next});if(myGyms().includes(g)&&!next.includes(g))toast("YOU TRAINED THERE RECENTLY, SO IT STAYS")}else S.crewJoin.gyms=next;render()},
-  join:()=>{const j=S.crewJoin;if(!j.gyms.length){toast("PICK AT LEAST ONE GYM");return}join(j.share,j.gyms);S.crewJoin=null;S.crewView="gym";S.crewGym=null;window.scrollTo(0,0);toast("WELCOME TO THE CREW!",true);render()},
+  join:()=>{const j=S.crewJoin;if(!j.gyms.length){toast("PICK AT LEAST ONE GYM");return}if(j.share.gym===undefined){toast("CHOOSE IF OTHERS SEE YOUR GYM");return}join(j.share,j.gyms);S.crewJoin=null;S.crewView="gym";S.crewGym=null;window.scrollTo(0,0);toast("WELCOME TO THE CREW!",true);render()},
   leave:b=>{if(b.dataset.v==="yes"){S.leaveAsk=false;S.crewView="gym";leave();toast("YOU LEFT THE CREW")}else S.leaveAsk=b.dataset.v!=="no";render()},
-  copy:()=>{const u=(document.querySelector('meta[name="iq:url"]')||{}).content||"";navigator.clipboard.writeText(u).then(()=>toast("LINK COPIED")).catch(()=>toast(u))}};
+  copy:()=>{const u=SITE?location.origin:(document.querySelector('meta[name="iq:url"]')||{}).content||"";navigator.clipboard.writeText(u).then(()=>toast("LINK COPIED")).catch(()=>toast(u))}};
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-crew]");if(b&&DO[b.dataset.crew])DO[b.dataset.crew](b)});
 document.addEventListener("change",e=>{const t=e.target;if(t.id==="crew-gym"){S.crewGym=t.value;S.floorX=0;t.blur();render()}else if(t.id==="crew-scope"){S.crewScope=t.value;t.blur();render()}
+  else if(t.dataset&&t.dataset.crewgym){const gym=t.dataset.crewgym==="true";if(joined()){saveSocial({share:{...share(),gym}});publishSoon(100)}else S.crewJoin.share.gym=gym}
   else if(t.dataset&&t.dataset.crewopt){const k=t.dataset.crewopt;if(joined()){saveSocial({share:{...share(),[k]:t.checked}});publishSoon(100)}else S.crewJoin.share[k]=t.checked}});
 document.addEventListener("input",e=>{const id=e.target.id;if(id==="talk-in")S.crewDraft=e.target.value;else if(S.crewPlan&&id==="pl-d")S.crewPlan.d=e.target.value;else if(S.crewPlan&&id==="pl-t")S.crewPlan.time=e.target.value;else if(S.crewPlan&&id==="pl-n")S.crewPlan.note=e.target.value});
 document.addEventListener("submit",e=>{const f=e.target.dataset&&e.target.dataset.crewform;if(!f)return;e.preventDefault();if(document.activeElement)document.activeElement.blur();

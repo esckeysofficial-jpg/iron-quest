@@ -17,7 +17,29 @@ Gym and food tracker with a pixel-art hero, boss goals, an AI coach and a social
 
 Nothing is shared until a player joins. Bodyweight, food, photos, notes and coach chat are never put on the card.
 
+## Public website
+
+Anyone can sign up and everyone shares one world. It is the same app in `js/`, with `window.claude` supplied by Firebase instead of claude.ai.
+
+- `web/platform.js`: the `db` and `user` objects on Firestore, the capped queries behind "everyone", and who is online (Realtime Database).
+- `web/account.js`: sign-up, email confirmation, the 16+ and privacy step, account deletion.
+- `web/build.mjs`: copies the app and adds the above into `web/dist`. `js/core/site.js` tells the app which of the two it is running in.
+- `firestore.rules`, `database.rules.json`: who may read and write what. Players must have a confirmed email.
+
+Launch, once:
+
+1. In the [Firebase console](https://console.firebase.google.com), create a project. Under Authentication, switch on Email/Password and Google. Create a Firestore database and a Realtime Database, both in Europe. Under Project settings, add a Web app (it needs no code).
+2. On a computer with Node and Java 25: `npm install`, then `npx firebase login`.
+3. `SITE_OWNER="Your name" SITE_CONTACT="public contact email" npm run deploy -- --project <project id>`
+
+Moderation, in the Firebase console: reports are in Firestore under `reports`. To block a player, add a document `blocked/<their id>` and delete `crew/<their id>` and `crewacts/<their id>`.
+
+Levels and lifts come from each player's own log, so a determined player can fake them. The AI coach is off on the website, because it runs on the player's Claude account in the artifact.
+
 ## Tests
+
+`npm run test:site` runs the rules and the built website against the Firebase emulators (needs Java 25).
+
 
 `node --test tests/*.mjs test/*.js` and, with Playwright, `node --test tests/e2e/app.e2e.cjs tests/e2e/crew.e2e.cjs`.
 

@@ -41,6 +41,7 @@ function bind(){
   if($("boss-flee"))$("boss-flee").onclick=()=>{S.plan={...S.plan,boss:null};S.plan.bossOptions=bossOptions();savePlan();render()};
   if($("backup"))$("backup").onclick=downloadBackup;
   if($("import"))$("import").onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(S.importAsk&&f)S.importAsk=f;importBackup(f)};
+  if($("del-acc"))$("del-acc").onclick=()=>window.iqSite.deleteAccount();
   if($("signout"))$("signout").onclick=()=>window.claude.signOut();
   if($("r-import"))$("r-import").onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value="";importBackup(f)};
   if($("ci-start"))$("ci-start").onclick=startCheckin;

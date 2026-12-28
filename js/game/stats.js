@@ -1,4 +1,5 @@
 // Set metrics, gyms, exercise history, food totals, trends, schedule
+import {SITE} from "../core/site.js";
 import {S} from "../core/state.js";
 import {clone,dateObj,esc,fmtDate,isoDate,sid,today,wtxt} from "../core/util.js";
 import {lastTrained,muscleOf} from "./plan.js";
@@ -15,8 +16,10 @@ function setsTxt(sets){const out=[];let cur=null;
   return out.map(g=>g.w+(g.w==="BW"?" × ":" kg × ")+g.r.join("/")).join(", ")}
 /* ---------- gyms: free weights share one history; machines have their own weights per gym ---------- */
 /* default gyms for anyone who hasn't edited the list; the user's own list and main gym live in the plan (plan.gyms, plan.mainGym) */
-const GYMS=["Lemon Skanstes","Lemon Imanta","KGR gym"];const DEFAULT_MAIN_GYM="Lemon Skanstes";
-function gymList(){return (S.plan&&Array.isArray(S.plan.gyms)&&S.plan.gyms.length?S.plan.gyms:GYMS)}
+/* the public site asks each player for their gym when they sign up */
+const GYMS=["Lemon Skanstes","Lemon Imanta","KGR gym"];
+const loggedGyms=()=>{const L=[...new Set(Object.values(S.workouts).map(w=>w.gym).filter(Boolean))];return L.length?L:["My gym"]};const DEFAULT_MAIN_GYM="Lemon Skanstes";
+function gymList(){return (S.plan&&Array.isArray(S.plan.gyms)&&S.plan.gyms.length?S.plan.gyms:SITE?loggedGyms():GYMS)}
 /* main gym: its machine weights are the exercise's plain target, and old sessions saved without a gym belong to it */
 function mainGym(){const p=S.plan||{};if(p.mainGym)return p.mainGym;const L=gymList();return L.includes(DEFAULT_MAIN_GYM)?DEFAULT_MAIN_GYM:(L[0]||DEFAULT_MAIN_GYM)}
 function selGym(){return S.gym&&gymList().includes(S.gym)?S.gym:mainGym()}

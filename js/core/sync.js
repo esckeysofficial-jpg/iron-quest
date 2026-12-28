@@ -2,6 +2,7 @@
 import {$,S} from "./state.js";
 import {P} from "./util.js";
 import {render} from "../views/render.js";
+import {SITE} from "./site.js";
 
 /* ---------- db ---------- */
 let queue=Promise.resolve();const PENDING={};
@@ -18,6 +19,6 @@ async function writeNow(path){if(!(path in PENDING))return;const data=PENDING[pa
   setSync(false);setTimeout(()=>{queue=queue.then(()=>writeNow(path)).catch(()=>{})},15000)}
 window.addEventListener("beforeunload",e=>{if(Object.keys(PENDING).length){e.preventDefault();e.returnValue=""}});
 window.addEventListener("online",()=>{for(const p of Object.keys(PENDING))queue=queue.then(()=>writeNow(p)).catch(()=>{})});
-function setSync(ok,code){const el=$("sync");el.style.color=ok===false?"var(--bad)":"";el.textContent=ok===null?"Saving…":ok?"✔ Saved to your account":(code==="invalid_argument"?"Can't save: no edit access":"⚠ Not saved yet · retrying");if(code==="invalid_argument"&&!S.writeDenied){S.writeDenied=true;render()}}
+function setSync(ok,code){const el=$("sync");el.style.color=ok===false?"var(--bad)":"";el.textContent=ok===null?"Saving…":ok?"✔ Saved to your account":(code==="invalid_argument"?SITE?"Can't save":"Can't save: no edit access":"⚠ Not saved yet · retrying");if(code==="invalid_argument"&&!S.writeDenied){S.writeDenied=true;render()}}
 
 export {enqueue,save};

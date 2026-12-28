@@ -1,0 +1,14 @@
+/* Sign-up and account screens of the public website */
+.gate{position:fixed;inset:0;z-index:60;overflow:auto;background:var(--bg);background-image:radial-gradient(var(--panel) 1px,transparent 1px);background-size:16px 16px;display:grid;place-items:center;padding:24px 16px}
+.gate-in{width:min(420px,100%);display:flex;flex-direction:column;gap:14px;background:var(--panel);border:3px solid var(--fg);box-shadow:0 0 0 3px var(--edge),5px 5px 0 3px var(--edge);padding:20px 16px}
+.gate-in form{display:flex;flex-direction:column;gap:12px}
+.gate-in .field{display:flex;flex-direction:column;gap:4px}
+.gate-logo{font-family:var(--px);font-size:18px;color:var(--gold);text-shadow:2px 2px 0 var(--edge)}
+.gate-or{color:var(--muted);text-align:center;font-size:15px}
+.gate-err{color:var(--bad);min-height:1.4em}
+.gate .opt{display:flex;gap:10px;align-items:flex-start;padding:6px 0}
+.gate .opt input{width:22px;height:22px;flex:none}
+.gate a,.doc a{color:var(--xp)}
+.link{background:none;border:0;padding:8px 0;color:var(--xp);text-decoration:underline;text-underline-offset:3px}
+.doc{max-width:640px;margin:0 auto;padding:24px 16px 60px;display:flex;flex-direction:column;gap:14px}
+.doc ul{margin:0;padding-left:20px}
