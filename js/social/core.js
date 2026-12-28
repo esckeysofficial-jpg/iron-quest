@@ -41,7 +41,7 @@ function cleanCard(id,raw,now){const r=obj(raw),name=str(r.name,20);if(!name)ret
     gear:arr(r.gear).slice(0,11).map(x=>str(x,60)).filter(x=>item(x)),
     gyms:[...new Map(arr(r.gyms).slice(0,12).map(x=>str(x,40)).filter(x=>gymKey(x)).map(x=>[gymKey(x),x])).values()],
     days:cleanDays(r.days),lifts:r.lifts?{squat:int(L.squat,0,700),bench:int(L.bench,0,600),deadlift:int(L.deadlift,0,700)}:null,
-    live:str(lv.gym,40)&&+lv.at>0?{id:str(lv.id,80),gym:str(lv.gym,40),day:str(lv.day,30),started:Math.min(now,+lv.started||+lv.at),at:Math.min(now,+lv.at),sets:int(lv.sets,0,200),ex:str(lv.ex,70)}:null,
+    live:+lv.at>0?{id:str(lv.id,80),gym:str(lv.gym,40),day:str(lv.day,30),started:Math.min(now,+lv.started||+lv.at),at:Math.min(now,+lv.at),sets:int(lv.sets,0,200),ex:str(lv.ex,70)}:null,
     feed:arr(r.feed).slice(0,20).map(p=>cleanPost(p,now)).filter(Boolean)}}
 function blankActs(){return {fives:[],react:{},talk:[],plans:[],joins:{},duels:[],answers:{},spot:"",group:null,raid:{k:"",t:0},pos:null}}
 function cleanActs(raw,now){const r=obj(raw),t=v=>Math.min(now,+v||0),a=blankActs();

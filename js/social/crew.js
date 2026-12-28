@@ -3,6 +3,7 @@
 //                   crewacts/<me> is what I did towards others. Everyone reads both; only I can write mine.
 // Private document: data/users/<me>/social holds my settings, hidden players and crew XP.
 import {$,S} from "../core/state.js";
+import {SITE} from "../core/site.js";
 import {clone,sid,toast,today} from "../core/util.js";
 import {enqueue,save} from "../core/sync.js";
 import {gymList,mainGym,work} from "../game/stats.js";
@@ -12,7 +13,9 @@ import {demoActs,demoCards,isDemo} from "./demo.js";
 import {BOSSES,BUDDY_XP,GROUP_MAX,KEEP_DAYS,blankActs,cleanActs,cleanCard,fight,groups,gymKey,inbox,isLive,myGroup,pruneActs,shift,str,unlocked} from "./core.js";
 
 const TEST=!!document.querySelector('meta[name="iq:test"]');
-const SHARE={live:true,lifts:true,feed:true};
+/* gym:false hides where I train. On the public site it starts undefined, so joining asks and never assumes. */
+const SHARE={live:true,lifts:true,feed:true,gym:SITE?undefined:true};
+const hideGym=c=>({...c,gyms:[],days:Object.fromEntries(Object.entries(c.days).map(([d,v])=>[d,{...v,g:{}}])),live:c.live?{...c.live,gym:""}:null,feed:c.feed.map(p=>p.gym?{...p,gym:""}:p)});
 const isMe=id=>id===S.uid;
 const joined=()=>!!(S.social&&S.social.joined&&S.uid);
 const share=()=>({...SHARE,...((S.social||{}).share||{})});
@@ -42,8 +45,9 @@ function buildCard(){const g=S.game,p=S.profile,sh=share(),from=shift(today(),-K
   for(const w of Object.values(S.workouts)){if(w.date<from)continue;const n=(w.exercises||[]).reduce((a,e)=>a+work(e.sets).length,0);if(!n)continue;const k=gymKey(w.gym||mainGym()),id=sid(w.date,w.day);
     const d=days[w.date]=days[w.date]||{s:0,x:0,w:0,g:{}};d.s+=n;d.w++;d.x+=(g.events||[]).filter(e=>e.w===id).reduce((a,e)=>a+e.x,0);d.g[k]=(d.g[k]||0)+n}
   const lk=p.look||{};
-  return {v:1,name:String(p.name||"Hero"),lvl:g.lvl,rank:g.rank,tier:g.build.tier,build:g.build.name,streak:g.st.weeks,look:{skin:lk.skin??1,hair:lk.hair??1,outfit:lk.outfit??0,style:lk.style||"short",top:!!lk.top},gear:Object.values(worn(S.shop)).map(i=>i.id),
-    gyms:myGyms(),days,lifts:sh.lifts?{...g.build.lifts}:null,live:sh.live?myLive():null,feed:sh.feed?myFeed(sh,shift(today(),-21)):[]}}
+  const card={v:1,name:String(p.name||"Hero"),lvl:g.lvl,rank:g.rank,tier:g.build.tier,build:g.build.name,streak:g.st.weeks,look:{skin:lk.skin??1,hair:lk.hair??1,outfit:lk.outfit??0,style:lk.style||"short",top:!!lk.top},gear:Object.values(worn(S.shop)).map(i=>i.id),
+    gyms:myGyms(),days,lifts:sh.lifts?{...g.build.lifts}:null,live:sh.live?myLive():null,feed:sh.feed?myFeed(sh,shift(today(),-21)):[]};
+  return sh.gym?card:hideGym(card)}
 const loadedAll=()=>["workouts","meals","body","plan","shop","crew"].every(k=>S.got[k]);
 let pubT=null,lastPub=null;
 /* key order differs between a fresh object and one read back from the store, so compare with sorted keys */
@@ -121,6 +125,9 @@ function buddyCheck(){if(!joined()||!S.got.social)return;const l=myLive();if(!l|
   const who=crewCards().find(c=>!c.demo&&!isMe(c.id)&&isLive(c,now)&&c.live.sets>0&&gymKey(c.live.gym)===gk);if(!who)return;
   saveSocial({buddy:{...Object.fromEntries(Object.entries(b).slice(-400)),[l.id]:{d:today(),n:who.name}}});toast(`TRAINING WITH ${who.name.toUpperCase()} · +${BUDDY_XP} XP`,true)}
 
+/* public site only: a report the site owner can read */
+async function report(id){try{await window.iqSite.report(id,"Reported from the player card");toast("REPORTED. THANK YOU")}catch(e){toast("COULDN'T SEND THE REPORT, TRY AGAIN")}}
+
 /* ---------- join, leave, subscribe ---------- */
 let unsub=[];
 function join(sh,gyms){saveSocial({joined:true,since:(S.social&&S.social.since)||today(),share:sh,gyms,seen:Date.now()});subscribe();enter();refresh()}
@@ -149,4 +156,4 @@ window.addEventListener("iq-data",()=>publishSoon());
 setInterval(()=>{if(joined()&&!document.hidden)refresh()},60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&joined()){publishSoon();refresh()}});
 
-export {TEST,act,addPlan,answerDuel,buildCard,challenge,claimRaid,comment,crewActs,crewCards,crewInbox,demoOn,dropDuel,dropPlan,emote,fivedRecently,group,highFive,inviteTo,isMe,join,joinGroup,joinPlan,joined,kick,leave,leaveGroup,makeGroup,moveTo,mute,myGyms,myLive,onRefresh,online,peerOf,publishSoon,raidPrize,react,saveSocial,say,setOpen,share,skipInvite,startFight,subscribe,toggleSpot,uncomment,unread,useRoom};
+export {TEST,act,addPlan,answerDuel,buildCard,challenge,claimRaid,comment,crewActs,crewCards,crewInbox,demoOn,dropDuel,dropPlan,emote,fivedRecently,group,highFive,inviteTo,isMe,join,joinGroup,joinPlan,joined,kick,leave,leaveGroup,makeGroup,moveTo,mute,myGyms,myLive,onRefresh,online,peerOf,publishSoon,raidPrize,react,report,saveSocial,say,setOpen,share,skipInvite,startFight,subscribe,toggleSpot,uncomment,unread,useRoom};

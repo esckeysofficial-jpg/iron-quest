@@ -1,0 +1,21 @@
+{
+  "rules": {
+    "online": {
+      ".read": "auth != null && auth.token.email_verified == true",
+      "$uid": {
+        ".write": "auth != null && auth.uid == $uid && auth.token.email_verified == true",
+        "$tab": {
+          ".validate": "$tab.length <= 12 && newData.child('t').val() == now",
+          "t": {".validate": "newData.isNumber()"},
+          "p": {"$i": {".validate": "($i == '0' || $i == '1') && newData.isNumber()"}},
+          "e": {
+            "k": {".validate": "newData.isString() && newData.val().length <= 10"},
+            "t": {".validate": "newData.isNumber()"},
+            "$other": {".validate": false}
+          },
+          "$other": {".validate": false}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // A confirmed email (Google accounts always have one)
+    function player() { return request.auth != null && request.auth.token.email_verified == true; }
+    function me(id) { return player() && request.auth.uid == id; }
+    function blocked() { return exists(/databases/$(db)/documents/blocked/$(request.auth.uid)); }
+    function stamped() { return request.resource.data.at == request.time && request.resource.data.j is string; }
+
+    // Private: only the player
+    match /data/users/{uid}/{doc=**} {
+      allow read, delete: if me(uid);
+      allow create, update: if me(uid) && stamped() && request.resource.data.keys().hasOnly(['j', 'at'])
+        && request.resource.data.j.size() < 600000;
+    }
+    // Shared cards: every player reads them, a page at a time. Each player writes only their own.
+    match /crew/{uid} {
+      allow get: if player();
+      allow list: if player() && request.query.limit <= 100;
+      allow create, update: if me(uid) && !blocked() && stamped() && request.resource.data.keys().hasOnly(['j', 'g', 'at'])
+        && request.resource.data.j.size() < 30000 && request.resource.data.g is list && request.resource.data.g.size() <= 14;
+      allow delete: if me(uid);
+    }
+    match /crewacts/{uid} {
+      allow get: if player();
+      allow list: if player() && request.query.limit <= 100;
+      allow create, update: if me(uid) && !blocked() && stamped() && request.resource.data.keys().hasOnly(['j', 'to', 'at'])
+        && request.resource.data.j.size() < 90000 && request.resource.data.to is list && request.resource.data.to.size() <= 200;
+      allow delete: if me(uid);
+    }
+    // Reports go in and are read only in the Firebase console. blocked/<uid> is added there too.
+    match /reports/{id} {
+      allow create, update: if player() && id == request.auth.uid + '_' + request.resource.data.about
+        && request.resource.data.keys().hasOnly(['by', 'about', 'why', 'at']) && request.resource.data.by == request.auth.uid
+        && request.resource.data.about.size() <= 128 && request.resource.data.why is string && request.resource.data.why.size() <= 300
+        && request.resource.data.at == request.time;
+    }
+  }
+}

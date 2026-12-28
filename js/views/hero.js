@@ -1,4 +1,5 @@
 // HERO tab
+import {SITE} from "../core/site.js";
 import {S} from "../core/state.js";
 import {esc,fmtDate,today} from "../core/util.js";
 import {nextDay} from "../game/plan.js";
@@ -31,9 +32,9 @@ function viewHero(){
     <div class="form"><input class="full" type="date" id="b-date" value="${today()}" max="${today()}" aria-label="Date"><input id="b-w" inputmode="decimal" placeholder="Weight kg" aria-label="Weight kg"><input id="b-waist" inputmode="decimal" placeholder="Waist cm (navel)" aria-label="Waist cm"><button class="btn full" id="add-body">SAVE WEIGH-IN</button></div>
     ${bodyTable()}</div>`;
   h+=`<div class="pnl flat"><h2>BATTLE LOG</h2><div class="feed">${g.feed.length?g.feed.map(f=>`<div><span><span class="muted">${fmtDate(f.d)}</span> ${esc(f.t)}</span><span class="xpt">+${f.x}</span></div>`).join(""):`<span class="empty">Log your first set to earn XP.</span>`}</div></div>
-  <div class="pnl flat"><h2>YOUR DATA</h2><p class="small muted">Everything is stored in your Claude account: ${Object.keys(S.workouts).length} workouts, ${Object.keys(S.meals).length} food days, ${Object.keys(S.body).length} weigh-ins. Download a copy any time.</p><button class="btn alt" id="backup">⬇ DOWNLOAD BACKUP</button>
+  <div class="pnl flat"><h2>YOUR DATA</h2><p class="small muted">Everything is stored in your ${SITE?"Iron Quest":"Claude"} account: ${Object.keys(S.workouts).length} workouts, ${Object.keys(S.meals).length} food days, ${Object.keys(S.body).length} weigh-ins. Download a copy any time.</p><button class="btn alt" id="backup">⬇ DOWNLOAD BACKUP</button>
     <label class="btn alt" style="text-align:center;cursor:pointer">${S.importAsk?"⚠ TAP TO REPLACE WITH BACKUP":"⬆ IMPORT BACKUP"}<input type="file" id="import" accept=".json,application/json" hidden></label>
-    ${window.claude&&window.claude.signOut?`<button class="btn alt" id="signout">SIGN OUT</button>`:""}</div>`;
+    ${window.claude&&window.claude.signOut?`<button class="btn alt" id="signout">SIGN OUT</button>`:""}${SITE?`<button class="btn alt" id="del-acc">DELETE ACCOUNT</button><a class="small" href="/privacy.html" target="_blank" rel="noopener" style="color:var(--xp)">Rules and privacy</a>`:""}</div>`;
   return h;
 }
 const DEFAULT_ATTRS=["ex:Barbell bench press","ex:Back squat","ex:Pull-ups (bodyweight)","cut"];

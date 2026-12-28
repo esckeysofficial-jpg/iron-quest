@@ -1,0 +1,69 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "crew",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "g",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "at",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "crewacts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "to",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "at",
+          "order": "DESCENDING"
+        }
+      ]
+    }
+  ],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "crew",
+      "fieldPath": "j",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "crewacts",
+      "fieldPath": "j",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "workouts",
+      "fieldPath": "j",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "meals",
+      "fieldPath": "j",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "body",
+      "fieldPath": "j",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "briefings",
+      "fieldPath": "j",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "chats",
+      "fieldPath": "j",
+      "indexes": []
+    }
+  ]
+}
