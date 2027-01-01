@@ -5,11 +5,15 @@ import {render} from "../views/render.js";
 
 /* ---------- db ---------- */
 let queue=Promise.resolve();const PENDING={};
-function enqueue(job){queue=queue.then(job).catch(()=>setSync(false))}
-function save(path,data){if(!S.db||!S.uid)return;PENDING[path]=data;setSync(null);
+/* "/crew/<id>" is a shared document; any other path is in my private space */
+const full=p=>p[0]==="/"?p.slice(1):P(p);
+/* tells the crew card that my data changed */
+const changed=()=>window.dispatchEvent(new Event("iq-data"));
+function enqueue(job){changed();queue=queue.then(job).catch(()=>setSync(false))}
+function save(path,data){if(!S.db||!S.uid)return;PENDING[path]=data;setSync(null);if(path[0]!=="/")changed();
   queue=queue.then(()=>writeNow(path)).catch(()=>{})}
 async function writeNow(path){if(!(path in PENDING))return;const data=PENDING[path];
-  for(let i=0;i<4;i++){try{await S.db.doc(P(path)).set(data);if(PENDING[path]===data)delete PENDING[path];setSync(Object.keys(PENDING).length?null:true);return}
+  for(let i=0;i<4;i++){try{await S.db.doc(full(path)).set(data);if(PENDING[path]===data)delete PENDING[path];setSync(Object.keys(PENDING).length?null:true);return}
     catch(e){if(e&&e.code==="invalid_argument"){delete PENDING[path];setSync(false,e.code);return}await new Promise(r=>setTimeout(r,1500*(i+1)))}}
   setSync(false);setTimeout(()=>{queue=queue.then(()=>writeNow(path)).catch(()=>{})},15000)}
 window.addEventListener("beforeunload",e=>{if(Object.keys(PENDING).length){e.preventDefault();e.returnValue=""}});

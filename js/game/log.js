@@ -20,7 +20,9 @@ function fitSessionToGym(s,g){g=g||s.gym||mainGym();const L=planList(s.day);cons
 function todaysSessions(date){return Object.values(S.workouts).filter(w=>w.date===(date||S.date))}
 function startSession(day,useChosenDate){
   if(!(useChosenDate&&S.viewPast))S.date=today();S.day=day;let s=session();
-  if(!s){s={date:S.date,day,exercises:gymPlan(day,selGym()).map(p=>({key:p.key,sets:[]})),notes:"",gym:selGym(),started:new Date().toISOString()};writeSession(s)}
+  if(!s){s={date:S.date,day,exercises:gymPlan(day,selGym()).map(p=>({key:p.key,sets:[]})),notes:"",gym:selGym(),started:new Date().toISOString()};
+    /* Until saved workouts have loaded, a missing session may only be not-loaded-yet: don't write a blank one over it. */
+    if(S.got.workouts)writeSession(s);else S.workouts[sid(s.date,day)]=s}
   else if(s.finished){s=clone(s);delete s.finished;writeSession(s)}
   const keepPast=useChosenDate&&S.viewPast&&S.date!==today();S.active=null;S.showMenu=false;S.viewPast=keepPast;S.tab="train";try{localStorage.setItem("iq_tab","train")}catch(e){}render();return s}
 /* strict matcher for program edits: exact name (ignoring case/punctuation) or a unique prefix; never fuzzy, so a gym-specific variant can't overwrite the main exercise */

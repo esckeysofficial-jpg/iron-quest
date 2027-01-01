@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>:root{color-scheme:dark}body{margin:0;background:#1a1330;color:#f6eed8}img{max-width:100%}</style>
-<title>Iron Quest</title>
-<meta name="claude:search" content="A pixel-art RPG gym tracker: log workouts, food and bodyweight, level up a hero and beat bosses built from your lifting goals. Includes an AI coach chat, rest timer, progress charts and a meal log. Dark retro game look.">
+<title>Iron Quest (test)</title>
+<meta name="claude:search" content="A pixel-art RPG gym tracker: log workouts, food and bodyweight, level up a hero and beat bosses built from your lifting goals. A shared world map shows every player's hero at all times, with walking and chat. A CREW tab shows who is training at your gym right now with their level, plus a feed, rankings, duels, raid groups that fight a boss together and train-together plans. Includes an AI coach chat, rest timer, progress charts and a meal log. Dark retro game look.">
+<meta name="iq:test" content="1">
+<meta name="iq:url" content="https://claude.ai/artifact/Y88MNY3ts1nuD32wVw637o">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rubik:wght@400;500;600;700;800&display=swap">
@@ -13,12 +15,14 @@
 <link rel="stylesheet" href="css/coach.css">
 <link rel="stylesheet" href="css/screens.css">
 <link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/crew.css">
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>IRON QUEST</h1>
+    <h1>IRON QUEST <span style="color:#ff6b6b">V2 TEST</span></h1>
     <span class="sync" id="sync">Connecting…</span>
+    <div id="crowd" hidden></div>
   </header>
   <main>
     <section class="coach" id="coach" hidden>
@@ -27,7 +31,7 @@
       <div class="photo-chip" id="photo-chip" hidden><span id="photo-name"></span><button id="photo-x" aria-label="Remove photo">×</button></div>
       <div class="quick" id="quick"></div>
       <form class="chat-row" id="chat-form" autocomplete="off">
-        <label class="pic" id="pic" hidden>PHOTO<input type="file" id="photo" accept="image/*"></label>
+        <label class="pic" id="pic" hidden>PHOTO<input type="file" id="photo" accept="image/*" multiple></label>
         <input type="text" id="chat-in" aria-label="Message your coach" enterkeyhint="send">
         <button class="btn small" id="send" type="submit">SEND</button>
         <button class="btn small alt" id="stop" type="button" hidden>STOP</button>
@@ -43,6 +47,7 @@
 <nav id="nav"><div class="in">
   <button data-tab="hero">HERO</button>
   <button data-tab="train">TRAIN</button>
+  <button data-tab="crew">CREW<i id="crew-badge" hidden></i></button>
   <button data-tab="progress">STATS</button>
   <button data-tab="food">FOOD</button>
   <button data-tab="shop">SHOP</button>

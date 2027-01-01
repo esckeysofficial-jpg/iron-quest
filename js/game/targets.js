@@ -22,7 +22,10 @@ function fillTarget(t,sets){if(!t||!FIND_RE.test(t))return t;const ws=work(sets|
   const rest=t.replace(FIND_SENT," ").replace(/^[,.\s]+/,"").replace(/\s{2,}/g," ").trim();
   return `${wtxt(top)} kg (last ${reps})${rr?", build to "+rr+" on all "+ns+" sets, then +2.5 kg":""}.${rest?" "+rest:""}`}
 const NUM="(\\d+(?:[.,]\\d+)?)";const num=x=>+String(x).replace(",",".");
-function progCheck(t,sets){t=String(t||"");const tt=t.replace(/\([^)]*\)/g," ");const mW=workWeightMatch(tt);if(!mW)return null;const W=mW.w;
+function progCheck(t,sets){t=String(t||"");const tt=t.replace(/\([^)]*\)/g," ");
+  /* a target the coach deliberately holds ("... again: hold the weight until ...") is never auto-bumped */
+  if(/\bhold\b|\bagain\b/i.test(tt))return null;
+  const mW=workWeightMatch(tt);if(!mW)return null;const W=mW.w;
   let goal=null,allN=null,allR=null,m;
   if((m=tt.match(/add\s+(\d+(?:[.,]\d+)?)\s*kg\s+(?:once|when)\s+all\s+(\d+)\s*(?:sets\s*)?hit\s+(\d+)/i))){allN=+m[2];allR=+m[3];var inc=num(m[1])}
   else if((m=tt.match(/all\s+(\d+)\s*(?:sets\s*)?hit\s+(\d+)/i))){allN=+m[1];allR=+m[2]}
@@ -45,13 +48,16 @@ function effTarget(t,last){let x=fillTarget(t,last&&last.sets);const c=last&&pro
 function queueCatchUp(){clearTimeout(S._cuT);S._cuT=setTimeout(()=>{try{catchUpTargets()}catch(_){}},2000)}
 function catchUpTargets(){if(!S.plan||!S.plan.days||!Object.keys(S.workouts||{}).length)return;let ch=false;
   try{for(const g of gymList()){S._gymFor={gym:g};for(const d of dayList())for(const p of planList(d)){if(g!==mainGym()&&!(isMachine(p.key)&&p.gymTargets&&p.gymTargets[g]))continue;const cur=gymT(p,p.key,g,true);if(!cur)continue;const last=lastBefore(p.key,today());if(!last)continue;
+    /* history older than 6 weeks is too stale to set a target from */if((Date.parse(today())-Date.parse(last.date))/864e5>42)continue;
     const nt=effTarget(cur,last);if(nt!==cur&&!/✔ all reps hit/.test(nt)){logPlanChange(`${d} · ${p.key}${g!==mainGym()?" @ "+g:""}: ${cur} → ${nt}`);setT(p,p.key,g,nt);ch=true}}}}finally{S._gymFor=null}
   if(ch)savePlan()}
 function autoTargets(s){if(!S.plan||!s)return;let ch=false;const L=planList(s.day);const g=s.gym||mainGym();S._gymFor=s;
   try{for(const e of s.exercises||[]){const p=L.find(x=>x.key===e.key);const ws=work(e.sets);if(!p||!ws.length)continue;const mach=isMachine(e.key);
     if(mach&&g!==mainGym()&&!(p.gymTargets&&p.gymTargets[g])){const top=Math.max(...ws.map(x=>+x.w||0));const at=ws.filter(x=>(+x.w||0)===top);const base=String(p.target||"").replace(/\([^)]*\)/g," ");
       const goal=(base.match(/\d+(?:\/\d+)+/)||[null])[0]||Array(p.sets||at.length).fill(Math.max(...at.map(x=>x.r))).join("/");const im=base.match(/then\s*\+\s*(\d+(?:[.,]\d+)?)\s*kg/i);const inc=im?+im[1].replace(",","."):2.5;
-      const nt=`${wtxt(top)} kg, build to ${goal}, then +${wtxt(inc)} kg (first session at ${g}: ${at.map(x=>x.r).join("/")} done ${fmtDate(s.date)})`;setT(p,e.key,g,nt);logPlanChange(`${s.day} · ${e.key} @ ${g}: starting weight saved → ${nt}`);ch=true;continue}
+      /* reps well past the goal mean the test weight was too light: start next time one step up */
+      const gm=Math.max(...goal.split("/").map(Number));const light=Math.min(...at.map(x=>+x.r||0))>=gm+2;const nw=light?Math.round((top+inc)*100)/100:top;
+      const nt=`${wtxt(nw)} kg, build to ${goal}, then +${wtxt(inc)} kg (first session at ${g}: ${wtxt(top)} kg × ${at.map(x=>x.r).join("/")} done ${fmtDate(s.date)}${light?", too light":""})`;setT(p,e.key,g,nt);logPlanChange(`${s.day} · ${e.key} @ ${g}: starting weight saved → ${nt}`);ch=true;continue}
     const cur=gymT(p,e.key,g);if(!cur)continue;const nt=effTarget(cur,{date:s.date,sets:e.sets});
     const stored=(mach&&g!==mainGym())?(p.gymTargets||{})[g]:p.target;const fin=/✔ all reps hit/.test(nt)?cur:nt;
     if(fin!==stored){setT(p,e.key,g,fin);logPlanChange(`${s.day} · ${e.key}${mach&&g!==mainGym()?" @ "+g:""}: ${stored||"-"} → ${fin}`);ch=true;

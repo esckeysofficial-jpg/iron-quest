@@ -2,7 +2,8 @@
 import {S} from "../core/state.js";
 import {esc,fmtDate,r25,sid,today,wtxt} from "../core/util.js";
 import {dayList,isBarbell,nextDay,planList,plates,restFor} from "../game/plan.js";
-import {gymManager,gymOpts,gymT,lastBefore,mainGym,schedLabel,selGym,setsTxt,todayPlan,work} from "../game/stats.js";
+import {gymManager,gymOpts,gymT,lastBefore,mainGym,schedLabel,setsTxt,todayPlan,work} from "../game/stats.js";
+import {crewNow,crewStrip} from "./crew.js";
 import {session,sessionKeys,todaysSessions} from "../game/log.js";
 import {blockWeeks,cleanT,defaults,effTarget,lastAt,report,targetSet} from "../game/targets.js";
 
@@ -19,10 +20,10 @@ function viewTrain(){
     ${tp.rest?`<div class="pnl"><span class="label">${esc(schedLabel(S.profile.schedule))}</span><h2>REST DAY</h2><p>Recover today: hit your protein, walk, sleep 7–9 hours. Next up is <b style="color:var(--gold)">${esc(nd||"")}</b> tomorrow. You can still train below if your plan changed.</p></div>`:""}
       <div class="pnl start ${tp.rest?"flat":""}"><span class="label">${fmtDate(S.date)}</span><h2>${tp.rest?"TRAIN ANYWAY?":"START TRAINING"}</h2>
       <p class="small muted">Tap a day, or type "${esc((nd||"").toLowerCase())} day" to the coach above.</p>
-      <label class="row" style="justify-content:center;gap:10px"><span class="label">Gym</span><select id="gym-sel" aria-label="Gym">${gymOpts(selGym())}</select></label>
       ${gymManager()}
       <div class="row">${dayList().map(d=>`<button class="btn ${d===nd?"":"alt"}" data-start="${esc(d)}">${esc(d.toUpperCase())}</button>`).join("")}</div>
       ${nd?`<span class="small muted">Up next: <b style="color:var(--gold)">${esc(nd)}</b></span>`:""}</div>
+      ${S.date===today()?crewNow():""}
       ${((S.plan&&S.plan.changes)||[]).length?`<div class="pnl flat"><h2>PLAN UPDATES</h2><div class="feed">${S.plan.changes.slice(0,4).map(c=>`<div><span>${esc(c.text)}</span><span class="muted">${fmtDate(c.date)}</span></div>`).join("")}</div><span class="small muted">Block week ${blockWeeks()+1}. Your coach changes exercises when the numbers say so.</span></div>`:""}
       ${S.date===today()?`<details class="small"><summary class="muted" style="cursor:pointer">Forgot to log a workout? Add it to an earlier date</summary><div class="row" style="margin-top:8px"><input type="date" id="t-date" value="${S.date}" max="${today()}" aria-label="Workout date"></div></details>`
         :`<div class="row between"><span class="small muted">Logging for <b style="color:var(--gold)">${fmtDate(S.date)}</b></span><div class="row"><button class="btn small alt" id="t-today">BACK TO TODAY</button><input type="date" id="t-date" value="${S.date}" max="${today()}" aria-label="Workout date"></div></div>`}`}
@@ -34,6 +35,7 @@ function viewTrain(){
   const nWork=s.exercises.reduce((a,e)=>a+e.sets.length,0);
   let h=`<div class="row between"><div><h2>${esc(s.day.toUpperCase())} · ${fmtDate(s.date).toUpperCase()}</h2>${s.finished?`<span class="small muted">${esc(s.gym||mainGym())}</span>`:`<select id="gym-cur" aria-label="Gym" style="font-size:14px;padding:4px 6px;margin-top:4px">${gymOpts(s.gym||mainGym())}</select>`}</div><div class="row">${s.finished?`<span class="badge b-up">DONE</span>`:mins!=null?`<span class="small muted" id="elapsed">⏱ ${mins} min</span>`:""}${s.finished?"":`<button class="btn small alt" data-cancel="1">✕ CANCEL</button>`}</div></div>
   ${S.cancelAsk?`<div class="banner"><p>${nWork?`Delete this workout and its <b>${nWork} logged set${nWork>1?"s":""}</b>? This can't be undone.`:"Cancel this workout? Nothing has been logged yet."}</p><div class="row" style="margin-top:10px"><button class="btn small" id="cancel-yes">${nWork?"YES, DELETE IT":"YES, CANCEL"}</button><button class="btn small alt" id="cancel-no">KEEP TRAINING</button></div></div>`:""}`;
+  if(!s.finished&&s.date===today())h+=crewStrip(s);
   if(s.finished)h+=report(s);
   const cn=S.plan&&(S.plan.dayNotes||{})[S.day];if(cn&&!s.finished)h+=`<div class="note"><b>Coach:</b> ${esc(cn)}</div>`;
   for(const k of keys){
@@ -46,8 +48,9 @@ function viewTrain(){
     if(!act&&e.sets.length)h+=`<div class="ex-today small">${esc(setsTxt(e.sets))}</div>`;
     if(act){const d=S.draft[k]||defaults({...e,key:k},last);S.draft[k]=d;
       const lw=last?work(last.sets):[];const tg=targetSet(k,n);
-      const wuDone=e.sets.filter(x=>x.wu).map(x=>x.w+"x"+x.r);const workW=work(e.sets).length?0:(lw[0]?lw[0].w:+d.w);
-      const warm=isBarbell(k)&&!work(e.sets).length&&workW>=40?[[20,10],[r25(workW*.4),8],[r25(workW*.6),5],[r25(workW*.8),3]].filter((x,i,a)=>x[0]>=20&&(i===0||x[0]>a[i-1][0])).filter(x=>!wuDone.includes(x[0]+"x"+x[1])):[];
+      const wuDone=e.sets.filter(x=>x.wu).map(x=>x.w+"x"+x.r);/* warm-ups follow today's target weight (not last time's), so they never go stale; heavy low-rep work gets a 5th step close to the work weight */
+      const workW=work(e.sets).length?0:(tg&&+tg.w>0?+tg.w:lw[0]?lw[0].w:+d.w);const heavy=(tg&&tg.r!=null?+tg.r:+d.r||8)<=6;
+      const warm=isBarbell(k)&&!work(e.sets).length&&workW>=40?(heavy?[[20,10],[r25(workW*.4),8],[r25(workW*.6),5],[r25(workW*.8),3],[r25(workW*.9),1]]:[[20,10],[r25(workW*.4),8],[r25(workW*.6),5],[r25(workW*.8),3]]).filter((x,i,a)=>x[0]>=20&&(i===0||x[0]>a[i-1][0])).filter(x=>!wuDone.includes(x[0]+"x"+x[1])):[];
       h+=`<div class="ex-body">
         <div class="setline">Set <b>${n+1}</b>${p.sets?` of ${p.sets}`:""}${tg?` · target <b>${wtxt(tg.w)} × ${tg.rTxt}</b>`:""} · <span id="setline-w">${setlineW(d.w,k)}</span></div>
         ${e.sets.length?`<div class="sets">${e.sets.map((x,i)=>`<span class="set ${x.wu?"wu":""}${jl&&jl.i===i?" new":""}"${jl&&jl.i===i?fx:""}>${wtxt(x.w)} × ${x.r}${x.rir!=null?` <small>RIR ${x.rir}</small>`:""}${x.wu?" <small>wu</small>":""}<button data-rm="${i}" aria-label="Remove set">×</button></span>`).join("")}</div>`:""}

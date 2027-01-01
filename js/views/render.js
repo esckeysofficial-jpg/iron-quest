@@ -11,13 +11,14 @@ import {viewTrain} from "./train.js";
 import {viewProgress} from "./progress.js";
 import {viewFood} from "./food.js";
 import {drawShop,viewShop} from "./shop.js";
+import {drawCrew,viewCrew} from "./crew.js";
 import {bind} from "./bind.js";
 import {coachChrome,renderReport} from "../coach/chat.js";
 
 function render(){
   const prev=S.game;S.game=computeGame();
   /* only a level gained while using the app gets a toast, not the jump from 1 to the real level while the save file loads */
-  const ready=["workouts","meals","body","plan"].every(k=>S.got[k]);const wasReady=S.lvlReady;S.lvlReady=ready;
+  const ready=["workouts","meals","body","plan","social"].every(k=>S.got[k]);const wasReady=S.lvlReady;S.lvlReady=ready;
   if(wasReady&&prev&&S.game.lvl>prev.lvl&&S.profile)setTimeout(()=>toast(`LEVEL UP! LV ${S.game.lvl}`,true),50);
   const onboarding=S.profile===null||S.editing||!!S.checkin;
   $("nav").hidden=!S.uid||S.profile===undefined||onboarding;
@@ -29,11 +30,12 @@ function render(){
   else if(S.profile===undefined)html+=`<div class="pnl"><span class="label">Loading your player…</span></div>`;
   else if(S.checkin)html+=viewCheckin();
   else if(onboarding)html+=viewRegister();
-  else html+=({hero:viewHero,train:viewTrain,progress:viewProgress,food:viewFood,shop:viewShop}[S.tab]||viewTrain)();
+  else html+=({hero:viewHero,train:viewTrain,progress:viewProgress,food:viewFood,shop:viewShop,crew:viewCrew}[S.tab]||viewTrain)();
   $("view").innerHTML=html;bind();
   if(onboarding){const cv=$("prev-cv");if(cv)drawHero(cv,1,0,0,S.reg&&S.reg.look)}
   renderReport();
   if(S.tab==="hero"&&!onboarding)animate();if(S.tab==="shop"&&!onboarding)drawShop();document.querySelectorAll("canvas.boss-art").forEach(cv=>drawBoss(cv,+cv.dataset.art||0));
+  drawCrew();
   coachChrome();
   try{checkBossWins()}catch(e){}
 }
